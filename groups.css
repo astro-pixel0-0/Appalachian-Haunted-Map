@@ -1,18 +1,18 @@
-﻿/* The communications terminal uses the same steel, graphite and phosphor palette as MAP.EXE. */
+/* The communications terminal uses the same steel, graphite and phosphor palette as MAP.EXE. */
 #groups.on{display:flex;flex-direction:column;padding:0;overflow:hidden}
 #groups.on::before{display:none}
 #groups.view>.comm-shell{display:flex;flex-direction:column;width:100%;max-width:none;min-height:0;height:100%;margin:0;background:var(--mid);color:var(--ink);font:18px/1.2 var(--vt)}
 .comm-shell *,.comm-shell *::before,.comm-shell *::after,#chatpop *{border-radius:0}
 .comm-shell img,.comm-shell canvas,#chatpop img,#chatpop canvas{image-rendering:pixelated}
 .comm-title,.comm-strip,.comm-lists h3,.comm-info .tbar{background:var(--gra2);box-shadow:inset 0 1px var(--hi),inset 0 -1px var(--lo);color:var(--fro)}
-.comm-title{display:flex;align-items:center;gap:9px;padding:8px 12px;border-bottom:2px solid var(--lo)}
+.comm-title{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:2px solid var(--lo)}
 .comm-title h2,.comm-strip h3,.comm-lists h3,.comm-info h2{font:500 16px/1.2 var(--px);margin:0;letter-spacing:.035em}
 .comm-title h2{color:var(--ink)}.comm-title h2 span{font:18px var(--vt);color:var(--fro)}
 .comm-network{margin-left:auto;display:flex;align-items:center;gap:8px;font:14px var(--vt);text-transform:uppercase;color:#b2c6a8}
 .comm-network::before{content:'';width:6px;height:6px;background:var(--sag);box-shadow:inset 1px 1px #afc1a8;animation:comm-carrier 3s steps(1,end) infinite}
 .comm-network.offline{color:var(--red)}.comm-network.offline::before{background:var(--blo);animation:none}
 @keyframes comm-carrier{85%{opacity:.55}}
-.comm-columns{flex:1;min-height:0;display:grid;grid-template-columns:clamp(192px,20%,292px) minmax(0,1fr) clamp(188px,21%,308px);gap:5px;padding:5px}
+.comm-columns{flex:1;min-height:0;display:grid;grid-template-columns:minmax(180px,24fr) minmax(0,51fr) minmax(180px,25fr);gap:5px;padding:5px}
 .comm-dir,.comm-channel,.comm-info{min-width:0;min-height:0;border:1px solid var(--lo);background:var(--gra);box-shadow:inset 1px 1px var(--hi),inset -1px -1px var(--line)}
 .comm-dir,.comm-channel{display:flex;flex-direction:column}
 .comm-tools{padding:9px;display:grid;gap:5px}
@@ -32,7 +32,56 @@
 .station-name small,.station-count,.comm-note{color:var(--fro)}.station-count{display:flex;align-items:center;gap:3px}
 .comm-note{font:17px/1.2 var(--vt);margin:0;padding:10px}
 .comm-discord{background:var(--gra2);border:1px solid var(--ste);box-shadow:inset -1px -1px var(--lo);margin:6px;color:var(--ink);text-decoration:none}.comm-discord:hover{background:#394551}
-.comm-channel{background:var(--mid)}.comm-channel>.comm-strip{min-height:35px;border-bottom:1px solid var(--lo)}
+/* The original 24px frame is sliced into unscaled corners and tiled rails. */
+.comm-shell{--metal-frame:url("./comm-art/frame.png") 8 / 8px / 0 repeat}
+.comm-dir,.comm-channel,.comm-info{
+  border:8px solid var(--gra2);border-image:var(--metal-frame);
+  background:#222731;box-shadow:none;image-rendering:pixelated
+}
+.comm-shell .comm-title{background:#252c36;text-transform:uppercase}
+.comm-title h2{font:700 19px/1 var(--px);letter-spacing:.055em}
+.comm-title h2 span{font:500 14px var(--px);letter-spacing:.04em}
+.comm-network{font:500 13px var(--px);color:#a9c994}
+.comm-network::before{display:none}
+.comm-network::after{content:'';width:20px;height:15px;background:currentColor;
+  clip-path:polygon(0 100%,0 80%,15% 80%,15% 100%,23% 100%,23% 60%,38% 60%,38% 100%,46% 100%,46% 40%,61% 40%,61% 100%,69% 100%,69% 20%,84% 20%,84% 100%,90% 100%,90% 0,100% 0,100% 100%)}
+.comm-network.offline::after{opacity:.35}
+.comm-tools{padding:6px;gap:6px}
+.comm-tools .b,.comm-discord,#comm-shortcuts .b,.comm-session .cbar .cbtn{
+  border:2px solid #0b1016;border-radius:0;
+  background:#333b46;color:#d9e1e9;
+  box-shadow:inset 2px 2px #717e8a,inset -2px -2px #19202a,inset 3px 3px #424b58,1px 1px #48525e;
+  text-shadow:1px 1px #11171c
+}
+.comm-tools .b,.comm-discord{font:700 15px var(--px);letter-spacing:.04em;text-transform:uppercase;min-height:36px}
+.comm-tools #ng,.comm-session .cbar #ms{background:#52664e;color:#e8f0df;box-shadow:inset 2px 2px #91a58a,inset -2px -2px #30402f,1px 1px #252e29}
+.comm-tools .b:active,.comm-discord:active,#comm-shortcuts .b:active{box-shadow:inset 2px 2px #12181f}
+.comm-search,.comm-session .cbar{box-shadow:inset 2px 2px #0a1016,inset -1px -1px #52606c;border:1px solid #080d12}
+.comm-lists{padding:0 2px 4px}
+.comm-lists h3,.comm-info .comm-strip,.comm-info .tbar{background:#2d3441;font:500 14px var(--px);padding:6px 8px;letter-spacing:.06em;border:1px solid #151a20;box-shadow:inset 1px 1px #56626f,inset -1px -1px #202631}
+.group-station{background:#1c222b;margin:1px 0;padding:4px;gap:9px;border-left-width:2px}
+.group-station[aria-pressed=true]{background:#354651;border:1px solid #869eaa;box-shadow:inset 0 0 0 1px #657f8b}
+.station-name b{font-weight:700}.station-name small{font:15px var(--vt)}
+.station-icon{display:block;overflow:hidden;width:38px;height:38px;border:2px solid #0b1015;box-shadow:0 0 0 1px #46525f}
+.station-icon img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.comm-channel{background:#171c23}
+.comm-channel .comm-channel-head{display:flex;gap:10px;align-items:center;padding:8px;background:#232933;text-transform:none}
+.comm-channel-head>div:first-of-type{min-width:0;flex:1}
+.comm-channel-head h3{font:700 clamp(16px,1.5vw,23px)/1.12 var(--px);letter-spacing:.01em;color:var(--ink)}
+#comm-summary{margin:4px 0 0;color:var(--fro);font:17px/1.1 var(--vt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#comm-emblem{display:grid;place-items:center;flex:none}
+#comm-emblem .station-icon{width:46px;height:46px}
+#comm-shortcuts{display:flex;gap:3px}
+#comm-shortcuts .b{display:grid;place-items:center;width:32px;height:32px;padding:0;margin:0}
+.comm-channel-tabs{padding:4px 6px 0;background:#252c36;border-bottom:3px double var(--hi)}
+.comm-channel-tabs span{display:inline-block;background:#1a2229;border:1px solid #76838f;border-bottom:2px solid #92ad96;padding:5px 12px;font:500 14px var(--px);color:#dde5df}
+.comm-info .comm-scenery{margin:5px 2px;height:auto;aspect-ratio:240/78;border:2px solid #11161c;box-shadow:0 0 0 1px #4e5967}
+.comm-info .comm-details h2{font-weight:700}
+.comm-info .fcard{padding:4px;gap:4px}.comm-info .fcard .prof{display:flex;min-height:30px}
+.comm-shell .comm-empty>.spr{animation:comm-scan 2.6s steps(2,end) infinite;filter:none}
+@keyframes comm-scan{0%,80%,100%{opacity:1}86%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.comm-shell .comm-empty>.spr{animation:none}}
+.comm-channel>.comm-strip{min-height:35px;border-bottom:1px solid var(--lo)}
 .comm-empty,.comm-shell .cempty{margin:auto;display:grid;justify-items:center;text-align:center;gap:10px;padding:22px;color:var(--fro)}
 .comm-empty b,.comm-shell .cempty b{font:500 19px var(--px);color:var(--ink)}.comm-empty p,.comm-shell .cempty p{margin:0;max-width:30ch;font:18px/1.2 var(--vt)}
 #comm-chat{min-width:0;overflow:hidden;background-color:#12181e;background-image:linear-gradient(#1c252e 1px,transparent 1px),linear-gradient(90deg,#1c252e 1px,transparent 1px);background-size:24px 24px}
@@ -58,6 +107,21 @@ comm-avatar{display:inline-flex;align-items:center;justify-content:center}comm-a
 :is(.comm-channel,#chatpop) .cpbody #mi{font:19px/1.15 var(--vt)}
 :is(.comm-channel,#chatpop) .cpbody .cbtn{border:1px solid var(--line);background:var(--gra2)}
 #chatpop .cphead{background:var(--gra2);box-shadow:inset 0 1px var(--hi)}#chatpop .cpbtn{background:var(--gra);box-shadow:inset 1px 1px var(--hi)}
+
+:is(.comm-channel,#chatpop) .cpbody #ml{background:#1b2029;padding:8px 12px}
+:is(.comm-channel,#chatpop) .cpbody .mrow{padding:10px 0;gap:10px}
+:is(.comm-channel,#chatpop) .cpbody .mav{width:44px;flex:none;display:flex;align-items:flex-start;justify-content:center}
+:is(.comm-channel,#chatpop) .cpbody .mav:not(:empty),.comm-info [data-member-avatar]{border:2px solid #0a0e14;background:#333b42;box-shadow:0 0 0 1px #54606b;overflow:hidden}
+:is(.comm-channel,#chatpop) .cpbody .mav:not(:empty){height:44px}
+:is(.comm-channel,#chatpop) .mav :is(img,canvas),.comm-info [data-member-avatar] :is(img,canvas){width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:top;image-rendering:pixelated}
+.comm-info [data-member-avatar]{display:inline-flex;flex:none;width:30px;height:30px}
+:is(.comm-channel,#chatpop) comm-avatar,.comm-info comm-avatar{width:100%;height:100%}
+:is(.comm-channel,#chatpop) .cpbody .mname{display:flex;align-items:baseline;flex-wrap:wrap;gap:9px;font:700 15px var(--px);margin-bottom:3px}
+:is(.comm-channel,#chatpop) .mname time{font:15px var(--vt);color:var(--mut)}
+:is(.comm-channel,#chatpop) .cpbody .mtext{font:20px/1.15 var(--vt)}
+:is(.comm-channel,#chatpop) .mrow .bubble{position:relative}
+:is(.comm-channel,#chatpop) .cpbody .mfoot{min-height:0;line-height:1}
+.comm-session .composer .cbtn{min-width:36px;min-height:36px}
 @media(max-width:900px){.comm-columns{grid-template-columns:170px minmax(0,1fr) 170px}.comm-title h2 span{font-size:16px}}
 @media(max-width:740px){
   #groups.on{overflow:auto}#groups.view>.comm-shell{height:auto;min-height:100%;flex:none}

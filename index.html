@@ -1111,6 +1111,9 @@ document.addEventListener('click', e => {
 // ---------- pixel sprites (12x12) ----------
 const SPR_C = {O:'#10141A',F:'#E4EAF0',S:'#8798AA',B:'#C0505B',G:'#84977A',K:'#232A33',Y:'#d9c27a',U:'#6f9fd8',R:'#e0434f'};
 const SPR = {
+  antenna:['.....FF.....','..F..FF..F..','.F...SS...F.','.F.F.SS.F.F.','..F..FF..F..','.....SS.....','....SFFS....','....S..S....','...S.FF.S...','...S.SS.S...','..SSF..FSS..','.SS......SS.'],
+  searchPx:['..FFFF......','.FSSSSF.....','FS....SF....','FS....SF....','FS....SF....','.FSSSSF.....','..FFFFSF....','......FSF...','.......FSF..','........FSF.','.........FF.','............'],
+
   mapTerrain:[
     '............','............','....F.......','...FSF......',
     '...FSF..S...','..SFFSSSGS..','..SGGSSGGS..','.SGGGGGGGGS.',
@@ -4250,9 +4253,10 @@ const nameColor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c
 const hhmm = ts => ts?.toDate ? ts.toDate().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '…';
 let commNetworkEvents, selectedGroup = null;
 let groupSelection = 0;
-const groupIcon = g => g.private ? 'lock' : g.place ? 'pin' : 'chat';
+const stationScenes = ['pines','hollow','ridge','bridge','farm','mine'];
+const stationThumb = g => `<span class="station-icon"><img alt="" src="${bgUrl(stationScenes[hashStr(g.id) % stationScenes.length])}"></span>`;
 const groupCard = g => `<button type="button" class="group-station" data-id="${esc(g.id)}" aria-pressed="${g.id === selectedGroup}">
-  <span class="station-icon">${sprite(groupIcon(g),24)}</span><span class="station-name"><b>${esc(g.name)}</b><small>${esc(g.place || (g.private ? 'Private group' : 'Public group'))}</small></span>
+  ${stationThumb(g)}<span class="station-name"><b>${esc(g.name)}</b><small>${esc(g.place || (g.private ? 'Private group' : 'Public group'))}</small></span>
   <small class="station-count" title="Members">${pxi('users',8)} <span data-mc="${esc(g.id)}">?</span></small></button>`;
 const commEmpty = (icon, title, detail = '') => `<div class="comm-empty">${sprite(icon,36)}<b>${title}</b>${detail ? `<p>${detail}</p>` : ''}</div>`;
 const fillMemberCounts = list => list.slice(0, 60).forEach(async g => { try { const c = await getCountFromServer(collection(db, `groups/${g.id}/members`));
@@ -4265,17 +4269,18 @@ async function groupList() {
   closeChatPop();
   selectedGroup = null; groupSelection++;
   el.innerHTML = `<div class="comm-shell">
-    <header class="comm-title">${sprite('bolt',24)}<h2>GROUPS.EXE <span>/ Communications terminal</span></h2><span class="comm-network"></span></header>
+    <header class="comm-title">${sprite('antenna',24)}<h2>GROUPS.EXE <span>/ Communications terminal</span></h2><span class="comm-network"></span></header>
     <div class="comm-columns"><nav class="comm-dir" aria-label="Group directory">
       <div class="comm-tools"><button class="b" id="ng">${sprite('plus',12)} New group</button><button class="b s" id="jc">${sprite('key',12)} Join by invite</button>
-      <label class="comm-search">${sprite('eye',12)}<input type="search" id="group-search" aria-label="Search groups" placeholder="Search groups..." autocomplete="off"></label></div>
-      <div class="comm-lists"><h3>My groups</h3><div id="mg"></div><h3>Public groups</h3><div id="gl">Loading...</div>
+      <label class="comm-search">${sprite('searchPx',12)}<input type="search" id="group-search" aria-label="Search groups" placeholder="Search groups..." autocomplete="off"></label></div>
+      <div class="comm-lists"><h3>My groups <span id="ghm"></span></h3><div id="mg"></div><h3>Public groups <span id="ghp"></span></h3><div id="gl">Loading...</div>
       ${isAdmin() ? '<h3>Admin / All groups</h3><div id="ag">Loading...</div>' : ''}<p class="comm-note" id="group-no-match" hidden>No matching groups.</p></div>
       <a class="comm-discord" href="${DISCORD}" target="_blank" rel="noopener">${sprite('chat',24)} Join our Discord ${sprite('link',12)}</a></nav>
-      <section class="comm-channel"><header class="comm-strip">${sprite('chat',12)}<h3 id="comm-channel-title">Group chat</h3></header>
-      <div id="comm-chat" class="cpbody">${commEmpty('chat','Select a group','Choose a group on the left to open its channel.')}</div></section>
+      <section class="comm-channel"><header class="comm-strip comm-channel-head"><span id="comm-emblem">${sprite('antenna',36)}</span><div><h3 id="comm-channel-title">Group chat</h3><p id="comm-summary">Choose a group to open its channel.</p></div><div id="comm-shortcuts"></div></header>
+      <div class="comm-channel-tabs" hidden><span># General</span></div>
+      <div id="comm-chat" class="cpbody">${commEmpty('antenna','Awaiting transmission')}</div></section>
       <aside class="comm-info"><div class="comm-strip">${sprite('doc',12)}<h3>Group info</h3></div>
-      <div class="comm-scenery">${bannerHtml('tower')}</div><div id="comm-info-body"><p class="comm-note">Select a group to see its details and members.</p></div></aside></div></div>`;
+      <div class="comm-scenery"><img src="./comm-art/lookout.png" width="240" height="78" alt=""></div><div id="comm-info-body"><p class="comm-note">Select a group to see its details and members.</p></div></aside></div></div>`;
   const shell = el.firstElementChild;
   function updateNetwork() {
     const network = shell.querySelector('.comm-network');
@@ -4318,6 +4323,7 @@ async function groupList() {
       if (!shell.isConnected) return;
       const box = shell.querySelector('#mg');
       box.innerHTML = mine.length ? mine.map(groupCard).join('') : '<p class="comm-note">No memberships yet.</p>';
+      shell.querySelector('#ghm').textContent = '[' + mine.length + ']';
       bind('#mg', mine);
       if (mine.length && !selectedGroup && el.classList.contains('on')) openGroup(mine[0]);
       mineIds = new Set(mine.map(g => g.id));
@@ -4328,6 +4334,7 @@ async function groupList() {
     if (!shell.isConnected) return;
     groups = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(g => okItem(g.authorID, g.id) && !mineIds.has(g.id)).sort(byNew);
     const gl = shell.querySelector('#gl');
+    shell.querySelector('#ghp').textContent = '[' + groups.length + ']';
     gl.innerHTML = groups.length ? groups.map(g => groupCard(g)).join('') : '<p class="comm-note">No public groups yet.</p>'; bind('#gl', groups);
   } catch { const gl = shell.querySelector('#gl'); if (gl) gl.innerHTML = '<p class="err">Could not load groups.</p>'; }
   if (isAdmin()) {
@@ -4396,6 +4403,10 @@ async function openGroup(g) {
   const current = () => ticket === groupSelection && info.isConnected && el.classList.contains('on');
   el.querySelectorAll('.group-station').forEach(row => row.setAttribute('aria-pressed', String(row.dataset.id === g.id)));
   $('#comm-channel-title').textContent = g.name;
+  $('#comm-emblem').innerHTML = stationThumb(g);
+  $('#comm-summary').textContent = g.description || g.place || (g.private ? 'Private group' : 'Public group');
+  el.querySelector('.comm-channel-tabs').hidden = false;
+  $('#comm-shortcuts').replaceChildren();
   chat.innerHTML = commEmpty('hourglass','Opening channel...');
   info.textContent = 'Loading group...';
   let member = false, members = [];
@@ -4419,11 +4430,20 @@ async function openGroup(g) {
    </div>
    <div class="acts">${member && !owner ? '<button class="lnk" id="lv">Leave group</button>' : ''}${owner || adm ? '<button class="lnk red" id="dg">Delete group</button>' : '<button class="lnk" id="rg">Report group</button>'}</div>
    ${g.private ? '<p class="meta">' + sprite('lock', 14) + ' Private group. Chats may be reviewed by the site administrator to enforce the rules.</p>' : ''}</div>
-   <section class="panel win"><div class="tbar"><span>MEMBERS · ${shown.length}</span></div><div class="pad"><div class="fgrid" id="mem">${shown.map(m => `<div class="fcard raised"><a href="#" class="prof" data-uid="${esc(m.id)}" style="border:0;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%"><span data-member-avatar="${esc(m.id)}">${commAvatar(profCache.get(m.id))}</span><span>${esc(profCache.get(m.id)?.name || m.name || "Member")}</span></a>${m.id === g.authorID ? '<span class="badge">ORGANIZER</span>' : ''}${(owner || adm) && m.id !== g.authorID ? `<button class="lnk red" data-kick="${esc(m.id)}">remove</button>` : ''}</div>`).join('') || '<p class="meta">No visible members.</p>'}</div></div></section>`;
+   <section class="panel win"><div class="tbar"><span>MEMBERS · ${shown.length}</span></div><div class="pad"><div class="fgrid" id="mem">${shown.map(m => `<div class="fcard raised"><a href="#" class="prof" data-uid="${esc(m.id)}" style="border:0;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%"><span data-member-avatar="${esc(m.id)}">${commAvatar(profCache.get(m.id), m.id)}</span><span>${esc(profCache.get(m.id)?.name || m.name || "Member")}</span></a>${m.id === g.authorID ? '<span class="badge">ORGANIZER</span>' : ''}${(owner || adm) && m.id !== g.authorID ? `<button class="lnk red" data-kick="${esc(m.id)}">remove</button>` : ''}</div>`).join('') || '<p class="meta">No visible members.</p>'}</div></div></section>`;
+  const shortcuts = $('#comm-shortcuts');
+  for (const [id, icon] of [['oc','chat'],['iv','link'],['sm','pin']]) {
+    const button = info.querySelector('#'+id);
+    if (!button) continue;
+    button.title = button.textContent.trim();
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML = sprite(icon,24);
+    shortcuts.append(button);
+  }
   for (const m of shown) getProfile(m.id).then(profile => {
     if (!current()) return;
     const avatar = info.querySelector('[data-member-avatar="'+CSS.escape(m.id)+'"]');
-    if (avatar) { avatar.innerHTML = commAvatar(profile); avatar.nextElementSibling.textContent = profile?.name || m.name || 'Member'; }
+    if (avatar) { avatar.innerHTML = commAvatar(profile, m.id); avatar.nextElementSibling.textContent = profile?.name || m.name || 'Member'; }
   });
   $('#mem').onclick = async e => { const k = e.target.closest('[data-kick]'); if (!k) return;
     try { await deleteDoc(doc(db, `groups/${g.id}/members`, k.dataset.kick)); openGroup(g); } catch { toast('Could not remove.'); } };
@@ -4516,8 +4536,8 @@ async function fillAtt(gid, n) {
   } catch { n.innerHTML = sprite('warn', 14) + ' attachment unavailable'; }
 }
 
-function commAvatar(profile) {
-  if (!profile?.avatar || !JPEG.test(profile.avatar)) return sprite('ghost',24);
+function commAvatar(profile, uid) {
+  if (!profile?.avatar || !JPEG.test(profile.avatar)) return PPL.svg(hashStr(uid), 40);
   return `<comm-avatar><img alt="" src="${profile.avatar}"></comm-avatar>`;
 }
 customElements.define('comm-avatar', class extends HTMLElement {
@@ -4526,8 +4546,8 @@ customElements.define('comm-avatar', class extends HTMLElement {
     if (!img) return;
     const draw = () => {
       if (!img.naturalWidth || !this.contains(img)) return;
-      const tile = document.createElement('canvas'); tile.width = tile.height = 20;
-      tile.getContext('2d').drawImage(img,0,0,20,20); this.replaceChildren(tile);
+      const tile = document.createElement('canvas'); tile.width = tile.height = 24;
+      tile.getContext('2d').drawImage(img,0,0,24,24); this.replaceChildren(tile);
     };
     if (img.complete) draw(); else img.onload = draw;
   }
@@ -4555,10 +4575,10 @@ function mountChat(box, g, readonly) {
       ? `<button class="dl filechip" data-mid="${esc(m.id)}" data-name="${esc(a.name)}">${sprite('doc', 14)} <span>${esc(a.name)}</span><small>${Math.max(1, Math.round((a.size || 0) / 1024))} KB</small></button>`
       : `<div class="att" data-mid="${esc(m.id)}" data-kind="${esc(a.kind)}">${sprite('hourglass', 14)} ${a.kind === 'audio' ? 'Voice message…' : 'Photo…'}</div>`;
     const acts = `${me || isAdmin() ? `<u data-a="del" data-id="${esc(m.id)}" title="Delete">${sprite('trash', 12)}</u>` : ''}${me ? '' : `<u data-a="rep" data-id="${esc(m.id)}" title="Report">${sprite('flag', 12)}</u>`}`;
-    d.innerHTML = `<span class="mav" data-av="${esc(m.authorID)}">${cont ? '' : commAvatar(profCache.get(m.authorID))}</span>
-      <div class="bubble">${cont ? '' : `<div class="mname" style="--nc:${nameColor(m.authorID)}">${plink(m.authorID, m.authorName)}</div>`}${body}<div class="mfoot"><span class="t">${hhmm(m.createdAt)}</span><span class="macts">${acts}</span></div></div>`;
+    d.innerHTML = `<span class="mav" data-av="${esc(m.authorID)}">${cont ? '' : commAvatar(profCache.get(m.authorID), m.authorID)}</span>
+      <div class="bubble">${cont ? '' : `<div class="mname" style="--nc:${nameColor(m.authorID)}">${plink(m.authorID, m.authorName)} <time class="t">${hhmm(m.createdAt)}</time></div>`}${body}<div class="mfoot">${cont ? `<time class="t">${hhmm(m.createdAt)}</time>` : ''}<span class="macts">${acts}</span></div></div>`;
     ml.appendChild(d); const at = d.querySelector('.att'); if (at) io.observe(at);
-    if (!cont && !profCache.has(m.authorID)) getProfile(m.authorID).then(pr => content.querySelectorAll(`#m_${CSS.escape(m.id)} .mav`).forEach(n => n.innerHTML = commAvatar(pr)));
+    if (!cont && !profCache.has(m.authorID)) getProfile(m.authorID).then(pr => content.querySelectorAll(`#m_${CSS.escape(m.id)} .mav`).forEach(n => n.innerHTML = commAvatar(pr, m.authorID)));
   };
   const unsub = onSnapshot(query(collection(db, `groups/${g.id}/messages`), orderBy('createdAt'), limitToLast(100)), snap => {
     const near = first || ml.scrollHeight - ml.scrollTop - ml.clientHeight < 140;
