@@ -1,0 +1,75 @@
+﻿/* The communications terminal uses the same steel, graphite and phosphor palette as MAP.EXE. */
+#groups.on{display:flex;flex-direction:column;padding:0;overflow:hidden}
+#groups.on::before{display:none}
+#groups.view>.comm-shell{display:flex;flex-direction:column;width:100%;max-width:none;min-height:0;height:100%;margin:0;background:var(--mid);color:var(--ink);font:18px/1.2 var(--vt)}
+.comm-shell *,.comm-shell *::before,.comm-shell *::after,#chatpop *{border-radius:0}
+.comm-shell img,.comm-shell canvas,#chatpop img,#chatpop canvas{image-rendering:pixelated}
+.comm-title,.comm-strip,.comm-lists h3,.comm-info .tbar{background:var(--gra2);box-shadow:inset 0 1px var(--hi),inset 0 -1px var(--lo);color:var(--fro)}
+.comm-title{display:flex;align-items:center;gap:9px;padding:8px 12px;border-bottom:2px solid var(--lo)}
+.comm-title h2,.comm-strip h3,.comm-lists h3,.comm-info h2{font:500 16px/1.2 var(--px);margin:0;letter-spacing:.035em}
+.comm-title h2{color:var(--ink)}.comm-title h2 span{font:18px var(--vt);color:var(--fro)}
+.comm-network{margin-left:auto;display:flex;align-items:center;gap:8px;font:14px var(--vt);text-transform:uppercase;color:#b2c6a8}
+.comm-network::before{content:'';width:6px;height:6px;background:var(--sag);box-shadow:inset 1px 1px #afc1a8;animation:comm-carrier 3s steps(1,end) infinite}
+.comm-network.offline{color:var(--red)}.comm-network.offline::before{background:var(--blo);animation:none}
+@keyframes comm-carrier{85%{opacity:.55}}
+.comm-columns{flex:1;min-height:0;display:grid;grid-template-columns:clamp(192px,20%,292px) minmax(0,1fr) clamp(188px,21%,308px);gap:5px;padding:5px}
+.comm-dir,.comm-channel,.comm-info{min-width:0;min-height:0;border:1px solid var(--lo);background:var(--gra);box-shadow:inset 1px 1px var(--hi),inset -1px -1px var(--line)}
+.comm-dir,.comm-channel{display:flex;flex-direction:column}
+.comm-tools{padding:9px;display:grid;gap:5px}
+.comm-shell .b,.comm-shell .meta,.comm-shell .lnk,.comm-shell .kv,.comm-shell .tbar,.comm-shell .badge{font-family:var(--vt)}
+.comm-tools .b,.comm-shell .gacts .b,.comm-discord{font:18px/1.15 var(--vt);margin:0;padding:7px 8px;display:flex;align-items:center;justify-content:center;gap:7px}
+.comm-search{display:flex;align-items:center;gap:6px;padding:0 7px;margin-top:3px;border:1px solid var(--lo);box-shadow:inset -1px -1px var(--line);background:var(--mid)}
+.comm-search:focus-within{outline:1px solid var(--sag)}
+.comm-search input{min-width:0;margin:0;padding:7px 0;font:17px var(--vt);background:none;border:0;outline:0;box-shadow:none;color:var(--ink);appearance:none}
+.comm-lists,.comm-info{overflow:auto;scrollbar-color:var(--line) var(--mid)}
+.comm-lists{flex:1;padding:0 5px 6px}
+.comm-lists h3,.comm-strip,.comm-info .tbar{display:flex;align-items:center;gap:7px;text-transform:uppercase;padding:8px;font:13px/1 var(--px);letter-spacing:.06em}
+.comm-strip h3{font:inherit;overflow-wrap:anywhere}.comm-lists h3{margin:5px 0}
+.group-station{width:100%;display:flex;align-items:center;gap:7px;text-align:left;color:var(--ink);background:#1b222a;border:1px solid var(--line);border-left:3px solid var(--line);padding:6px;margin:2px 0;font:17px/1.1 var(--vt)}
+.group-station[hidden]{display:none}.group-station:hover{background:var(--gra2)}.group-station[aria-pressed=true]{background:#34413e;border-left-color:var(--sag)}
+.station-icon{background:var(--mid);display:grid;place-items:center;width:34px;height:34px;flex:none;border:1px solid var(--line)}
+.station-name{min-width:0;flex:1}.station-name b,.station-name small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.station-name b{font:500 14px var(--px)}
+.station-name small,.station-count,.comm-note{color:var(--fro)}.station-count{display:flex;align-items:center;gap:3px}
+.comm-note{font:17px/1.2 var(--vt);margin:0;padding:10px}
+.comm-discord{background:var(--gra2);border:1px solid var(--ste);box-shadow:inset -1px -1px var(--lo);margin:6px;color:var(--ink);text-decoration:none}.comm-discord:hover{background:#394551}
+.comm-channel{background:var(--mid)}.comm-channel>.comm-strip{min-height:35px;border-bottom:1px solid var(--lo)}
+.comm-empty,.comm-shell .cempty{margin:auto;display:grid;justify-items:center;text-align:center;gap:10px;padding:22px;color:var(--fro)}
+.comm-empty b,.comm-shell .cempty b{font:500 19px var(--px);color:var(--ink)}.comm-empty p,.comm-shell .cempty p{margin:0;max-width:30ch;font:18px/1.2 var(--vt)}
+#comm-chat{min-width:0;overflow:hidden;background-color:#12181e;background-image:linear-gradient(#1c252e 1px,transparent 1px),linear-gradient(90deg,#1c252e 1px,transparent 1px);background-size:24px 24px}
+.comm-info .comm-scenery{margin:7px;border:1px solid var(--line);height:clamp(70px,10vw,120px);overflow:hidden;background:var(--mid)}.comm-scenery img{display:block;width:100%;height:100%;object-fit:cover}
+.comm-details{padding:8px 10px}.comm-access{font:13px var(--vt);color:var(--sag);text-transform:uppercase}
+.comm-details h2{font-size:19px;color:var(--ink);overflow-wrap:anywhere;margin:5px 0 12px}
+.comm-details .kv{flex-wrap:wrap;font-size:16px;padding:4px 0}.comm-details .kv b{overflow-wrap:anywhere}
+.comm-details .pbody2{font:18px/1.2 var(--vt);overflow-wrap:anywhere}
+.comm-details .row,.comm-details .acts{display:flex;flex-wrap:wrap;gap:6px}.comm-details .gacts .b{flex:1 1 auto;width:auto}
+.comm-info .panel{border:0;margin:3px;box-shadow:none}.comm-info .panel .pad{padding:3px}.comm-info .fgrid{display:grid;grid-template-columns:1fr;gap:2px}
+.comm-info .fcard{display:flex;flex-direction:row;gap:5px;align-items:center;background:var(--mid);padding:5px;box-shadow:none;border:1px solid var(--line);min-width:0}
+.comm-info .fcard a.prof{flex:1;min-width:0;flex-direction:row!important;font:16px var(--vt);overflow-wrap:anywhere}.comm-info .fcard .badge{font-size:11px}
+comm-avatar{display:inline-flex;align-items:center;justify-content:center}comm-avatar canvas,comm-avatar img{width:28px;height:28px;image-rendering:pixelated}
+:is(.comm-channel,#chatpop) .cpbody #ml{background:#151b22;padding:10px;min-width:0}
+:is(.comm-channel,#chatpop) .cpbody .mrow{align-self:stretch;max-width:none;align-items:flex-start;gap:9px;margin:0;padding:7px 2px;border-bottom:1px solid #242e38}
+:is(.comm-channel,#chatpop) .cpbody .mrow.cont{border:0;padding-top:3px}
+:is(.comm-channel,#chatpop) .cpbody .bubble{flex:1;min-width:0;max-width:none;background:transparent;border:0;box-shadow:none;padding:0}
+:is(.comm-channel,#chatpop) .cpbody .mtext{font:19px/1.18 var(--vt);overflow-wrap:anywhere}
+:is(.comm-channel,#chatpop) .cpbody .mname{font:14px var(--px)}:is(.comm-channel,#chatpop) .cpbody .mname a.prof{color:#b2c6a8}
+:is(.comm-channel,#chatpop) .cpbody .mfoot .t,:is(.comm-channel,#chatpop) .chint{font:14px var(--vt);color:var(--mut)}
+:is(.comm-channel,#chatpop) .cpbody .composer{background:var(--gra);padding:7px}
+:is(.comm-channel,#chatpop) .cpbody .cbar{border:1px solid var(--line);background:var(--mid)}
+:is(.comm-channel,#chatpop) .cpbody #mi{font:19px/1.15 var(--vt)}
+:is(.comm-channel,#chatpop) .cpbody .cbtn{border:1px solid var(--line);background:var(--gra2)}
+#chatpop .cphead{background:var(--gra2);box-shadow:inset 0 1px var(--hi)}#chatpop .cpbtn{background:var(--gra);box-shadow:inset 1px 1px var(--hi)}
+@media(max-width:900px){.comm-columns{grid-template-columns:170px minmax(0,1fr) 170px}.comm-title h2 span{font-size:16px}}
+@media(max-width:740px){
+  #groups.on{overflow:auto}#groups.view>.comm-shell{height:auto;min-height:100%;flex:none}
+  .comm-columns{display:flex;flex-direction:column;gap:6px}.comm-title h2 span{display:none}
+  .comm-tools{grid-template-columns:1fr 1fr;padding:6px}.comm-search{grid-column:1/-1}.comm-lists{max-height:175px;flex:none}
+  .comm-channel{min-height:360px;height:65dvh}.comm-info{overflow:visible}.comm-info .comm-scenery{height:78px}
+  .comm-discord{align-self:flex-start;margin:5px;padding:4px 9px}.comm-network{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.comm-network::before{animation:none}}
+.comm-session{display:flex;flex:1;flex-direction:column;min-height:0}
+:is(.comm-channel,#chatpop) .cpbody .mrow.me{flex-direction:row}
+:is(.comm-channel,#chatpop) .cpbody .mrow.me .mname a.prof{color:var(--fro)}
+#sheetBody:has(#gn,#jv,#il),#sheetBody:has(#gn,#jv,#il) :is(input,textarea,button,.meta,.lbl){font-family:var(--vt)}
+#sheetBody:has(#gn,#jv,#il) :is(input,textarea,button){border-radius:0}
+#sheetBody:has(#gn,#jv,#il) h3{font-family:var(--px)}

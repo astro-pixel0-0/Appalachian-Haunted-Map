@@ -961,7 +961,9 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 #map .ol-attribution{font-size:10px}
 @media(max-width:760px){#map .ol-zoom{display:none}}
 body:has(#games.on) #fx{display:none}
-</style></head>
+</style>
+<link rel="stylesheet" href="./groups.css">
+</head>
 <body><div id="boot" aria-hidden="true"><div class="bt-scan"></div><div class="bt-box">
   <div class="bt-logo"><svg viewBox="0 0 12 12" width="48" height="48" shape-rendering="crispEdges" fill="#AAB8C5"><path d="M4 1h4v1h-4zM3 2h6v1h-6zM2 3h8v1h-8zM2 4h2v1h-2zM5 4h2v1h-2zM8 4h2v1h-2zM2 5h2v1h-2zM5 5h2v1h-2zM8 5h2v1h-2zM2 6h8v1h-8zM2 7h8v1h-8zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h1v1h-1zM4 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1z"/></svg>
     <div><b>APPALACHIA</b><span>ANOMALIES</span></div></div>
@@ -1360,7 +1362,7 @@ document.querySelectorAll('#rail button[data-v]').forEach(b => b.onclick = () =>
   if ($('#sheet').classList.contains('open') && !$('#sheet').dataset.lock) closeSheet();
   document.querySelectorAll('#rail button[data-v]').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
-  if (b.dataset.v !== 'groups') stopChat();
+  if (b.dataset.v !== 'groups' && !popGid) stopChat();
   if (b.dataset.v === 'mapv') map.invalidateSize(); if (b.dataset.v === 'groups') groupList(); if (b.dataset.v === 'games') gamesHome(); $('#obs').style.display = b.dataset.v === 'mapv' ? '' : 'none'; if (b.dataset.v === 'forum') forumList(); if (b.dataset.v === 'profile') profile();
 });
 
@@ -1852,7 +1854,7 @@ function verifySheet(sent) {
     if (user.emailVerified) { closeSheet(); profile(); } else $('#m').textContent = 'Not verified yet.'; };
 }
 handleActionLink();
-onAuthStateChanged(auth, u => { user = u; if (u) finishHostDeparture(); if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
+onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
 const pPanel = (title, body, extra = '', ic = '') => `<section class="panel win${/^ADMIN/.test(title) ? ' adm' : ''}"${extra}><div class="tbar">${ic ? sprite(ic, 14) : ''}<span>${title}</span></div><div class="pad">${body}</div></section>`;
 // ---------- access gate: the site is only for signed-in users with a verified email ----------
 let gateOpened = false;
@@ -4246,9 +4248,13 @@ const dayLabel = ts => { const d = ts?.toDate ? ts.toDate() : new Date(), t = ne
 const NAMEC = ['#d9c27a', '#7fc8a9', '#e8918f', '#8fb3e8', '#c49be0', '#e8b07a', '#9fd38a', '#7fd0d8'];
 const nameColor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return NAMEC[Math.abs(h) % NAMEC.length]; };
 const hhmm = ts => ts?.toDate ? ts.toDate().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '…';
-const groupCard = (g, mine) => `<button class="gcard raised ${g.private ? 'gpriv' : 'gpub'}" data-id="${esc(g.id)}"><span class="gico sunken">${sprite(g.private ? 'shadow' : 'ghost', 36)}</span>
-  <span class="tmain"><b>${esc(g.name)}</b><span class="tmeta">${g.private ? `<span class="badge blood">${pxi('lock', 9)} PRIVATE</span>` : '<span class="badge">PUBLIC</span>'}${g.place ? `<span>${pxi('pin', 10)} ${esc(g.place)}</span>` : ''}${g.when ? `<span>${pxi('cal', 10)} ${esc(g.when)}</span>` : ''}</span>
-  <span class="tmeta">by ${esc(g.authorName || 'User')}</span>${mine ? `<span class="qchat" data-chat="${esc(g.id)}" role="button">${sprite('chat', 14)} Open chat</span>` : ''}</span><span class="tcount sunken"><b data-mc="${esc(g.id)}">·</b><small>members</small></span></button>`;
+let commNetworkEvents, selectedGroup = null;
+let groupSelection = 0;
+const groupIcon = g => g.private ? 'lock' : g.place ? 'pin' : 'chat';
+const groupCard = g => `<button type="button" class="group-station" data-id="${esc(g.id)}" aria-pressed="${g.id === selectedGroup}">
+  <span class="station-icon">${sprite(groupIcon(g),24)}</span><span class="station-name"><b>${esc(g.name)}</b><small>${esc(g.place || (g.private ? 'Private group' : 'Public group'))}</small></span>
+  <small class="station-count" title="Members">${pxi('users',8)} <span data-mc="${esc(g.id)}">?</span></small></button>`;
+const commEmpty = (icon, title, detail = '') => `<div class="comm-empty">${sprite(icon,36)}<b>${title}</b>${detail ? `<p>${detail}</p>` : ''}</div>`;
 const fillMemberCounts = list => list.slice(0, 60).forEach(async g => { try { const c = await getCountFromServer(collection(db, `groups/${g.id}/members`));
   document.querySelectorAll(`[data-mc="${CSS.escape(g.id)}"]`).forEach(b => b.textContent = c.data().count); } catch {} });
 const byNew = (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
@@ -4256,19 +4262,52 @@ const toDataURL = f => new Promise((res, rej) => { const r = new FileReader(); r
 
 async function groupList() {
   const el = $('#groups');
-  el.innerHTML = `<div class="pwrap"><div class="pcard win ghero2"><div class="tbar">${sprite('ghost', 12)}<span>EXPEDITION BOARD</span></div>
-    <div class="ghbody"><div class="ghart sunken">${sprite('ghost', 48)}</div>
-    <div class="grow"><h2>Groups &amp; Chats</h2><p class="meta">Find people to visit a place together, plan the trip and chat in real time.</p></div>
-    <div class="ghbtns"><button class="b" id="ng">${sprite('plus', 24)} New group</button><button class="b s" id="jc">${sprite('key', 24)} Join by invite</button></div></div></div>
-    <div id="mg"></div><h3 class="sech">${sprite('ghost', 24)}<span>Public groups</span></h3><div id="gl" class="tlist gl2"><p class="meta">Loading…</p></div>
-    ${isAdmin() ? `<h3 class="sech adm">${sprite('shield', 24)}<span>Admin · all groups (incl. private)</span></h3><div id="ag" class="tlist gl2"><p class="meta">Loading…</p></div>` : ''}
-    <div style="margin-top:16px">${discordBtn()}</div></div>`;
+  closeChatPop();
+  selectedGroup = null; groupSelection++;
+  el.innerHTML = `<div class="comm-shell">
+    <header class="comm-title">${sprite('bolt',24)}<h2>GROUPS.EXE <span>/ Communications terminal</span></h2><span class="comm-network"></span></header>
+    <div class="comm-columns"><nav class="comm-dir" aria-label="Group directory">
+      <div class="comm-tools"><button class="b" id="ng">${sprite('plus',12)} New group</button><button class="b s" id="jc">${sprite('key',12)} Join by invite</button>
+      <label class="comm-search">${sprite('eye',12)}<input type="search" id="group-search" aria-label="Search groups" placeholder="Search groups..." autocomplete="off"></label></div>
+      <div class="comm-lists"><h3>My groups</h3><div id="mg"></div><h3>Public groups</h3><div id="gl">Loading...</div>
+      ${isAdmin() ? '<h3>Admin / All groups</h3><div id="ag">Loading...</div>' : ''}<p class="comm-note" id="group-no-match" hidden>No matching groups.</p></div>
+      <a class="comm-discord" href="${DISCORD}" target="_blank" rel="noopener">${sprite('chat',24)} Join our Discord ${sprite('link',12)}</a></nav>
+      <section class="comm-channel"><header class="comm-strip">${sprite('chat',12)}<h3 id="comm-channel-title">Group chat</h3></header>
+      <div id="comm-chat" class="cpbody">${commEmpty('chat','Select a group','Choose a group on the left to open its channel.')}</div></section>
+      <aside class="comm-info"><div class="comm-strip">${sprite('doc',12)}<h3>Group info</h3></div>
+      <div class="comm-scenery">${bannerHtml('tower')}</div><div id="comm-info-body"><p class="comm-note">Select a group to see its details and members.</p></div></aside></div></div>`;
+  const shell = el.firstElementChild;
+  function updateNetwork() {
+    const network = shell.querySelector('.comm-network');
+    network.textContent = navigator.onLine ? 'Network online' : 'Offline';
+    network.classList.toggle('offline', !navigator.onLine);
+  }
+  updateNetwork();
+  commNetworkEvents?.abort();
+  commNetworkEvents = new AbortController();
+  for (const type of ['online','offline']) window.addEventListener(type,updateNetwork,{signal:commNetworkEvents.signal});
+  const search = $('#group-search');
+  function filterGroups() {
+    const term = search.value.trim().toLowerCase();
+    const rows = shell.querySelectorAll('.group-station');
+    for (const row of rows) row.hidden = !row.textContent.toLowerCase().includes(term);
+    shell.querySelector('#group-no-match').hidden = !term || [...rows].some(row => !row.hidden);
+  }
+  search.oninput = filterGroups;
+  if (!user) $('#mg').innerHTML = '<p class="comm-note">Sign in to view your groups.</p>';
   $('#ng').onclick = () => { if (canCreate('groups')) newGroupSheet(); };
   $('#jc').onclick = () => {
-    sheet(`<h3>Join a private group</h3><input id="jv" placeholder="Paste invite link or code"><button class="b" id="go">Join</button><button class="b s" id="cx">Cancel</button>`);
+    sheet(`<h3>Join a private group</h3><input id="jv" aria-label="Invite link or code" placeholder="Paste invite link or code"><button class="b" id="go">Join</button><button class="b s" id="cx">Cancel</button>`);
     $('#cx').onclick = closeSheet; $('#go').onclick = () => { const v = $('#jv').value; closeSheet(); joinByCode(v); };
   };
-  const bind = (sel, list) => { const n = $(sel); if (n) n.onclick = e => { const q = e.target.closest('.qchat'); if (q) { openChatPop(q.dataset.chat); return; } const i = e.target.closest('.gcard'); if (i) openGroup(list.find(g => g.id === i.dataset.id)); }; fillMemberCounts(list); };
+  const bind = (sel,list) => {
+    const n = shell.querySelector(sel);
+    n.onclick = e => { const row = e.target.closest('.group-station'); if (row) {
+      openGroup(list.find(g => g.id === row.dataset.id));
+      if (matchMedia('(max-width:740px)').matches) shell.querySelector('.comm-channel').scrollIntoView({block:'start'});
+    } };
+    fillMemberCounts(list); filterGroups();
+  };
   let mineIds = new Set();
   if (user) {
     try {
@@ -4276,24 +4315,28 @@ async function groupList() {
       const mine = (await Promise.all(ms.docs.map(async d => {
         try { const gs = await getDoc(doc(db, 'groups', d.id)); if (gs.exists()) return {id: gs.id, ...gs.data()}; } catch {}
         deleteDoc(d.ref).catch(() => {}); return null; }))).filter(Boolean).sort(byNew);
-      const box = $('#mg'); if (!box) return;
-      box.innerHTML = mine.length ? `<h3 class="sech">${sprite('chat', 24)}<span>My groups</span></h3><div class="tlist gl2">` + mine.map(g => groupCard(g, true)).join('') + '</div>' : ''; bind('#mg', mine);
-      const hm = $('#ghm'); if (hm) hm.textContent = mine.length;
+      if (!shell.isConnected) return;
+      const box = shell.querySelector('#mg');
+      box.innerHTML = mine.length ? mine.map(groupCard).join('') : '<p class="comm-note">No memberships yet.</p>';
+      bind('#mg', mine);
+      if (mine.length && !selectedGroup && el.classList.contains('on')) openGroup(mine[0]);
       mineIds = new Set(mine.map(g => g.id));
-    } catch {}
+    } catch { shell.querySelector('#mg').textContent = 'Could not load your groups.'; }
   }
   try {
     const snap = await getDocs(query(collection(db, 'groups'), where('private', '==', false), limit(100)));
+    if (!shell.isConnected) return;
     groups = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(g => okItem(g.authorID, g.id) && !mineIds.has(g.id)).sort(byNew);
-    const gl = $('#gl'); if (!gl) return; const hp = $('#ghp'); if (hp) hp.textContent = groups.length;
-    gl.innerHTML = groups.length ? groups.map(g => groupCard(g)).join('') : `<div class="empty win">${sprite('ghost', 48)}<p>No public groups yet. Create the first one!</p></div>`; bind('#gl', groups);
-  } catch { const gl = $('#gl'); if (gl) gl.innerHTML = '<p class="err">Could not load groups.</p>'; }
+    const gl = shell.querySelector('#gl');
+    gl.innerHTML = groups.length ? groups.map(g => groupCard(g)).join('') : '<p class="comm-note">No public groups yet.</p>'; bind('#gl', groups);
+  } catch { const gl = shell.querySelector('#gl'); if (gl) gl.innerHTML = '<p class="err">Could not load groups.</p>'; }
   if (isAdmin()) {
     try {
       const snap = await getDocs(query(collection(db, 'groups'), orderBy('createdAt', 'desc'), limit(200)));
-      const all = snap.docs.map(d => ({id: d.id, ...d.data()})); const ag = $('#ag'); if (!ag) return;
+      if (!shell.isConnected) return;
+      const all = snap.docs.map(d => ({id: d.id, ...d.data()})); const ag = shell.querySelector('#ag'); if (!ag) return;
       ag.innerHTML = all.length ? all.map(g => groupCard(g)).join('') : '<p class="meta">None.</p>'; bind('#ag', all);
-    } catch { const ag = $('#ag'); if (ag) ag.innerHTML = '<p class="err">Could not load (publish the latest rules).</p>'; }
+    } catch { const ag = shell.querySelector('#ag'); if (ag) ag.innerHTML = '<p class="err">Could not load (publish the latest rules).</p>'; }
   }
 }
 
@@ -4346,6 +4389,15 @@ async function joinByCode(raw) {
 
 async function openGroup(g) {
   const el = $('#groups'), owner = user && user.uid === g.authorID, adm = isAdmin();
+  const chat = $('#comm-chat'), info = $('#comm-info-body');
+  if (!chat || !info) return;
+  const ticket = ++groupSelection;
+  selectedGroup = g.id; closeChatPop();
+  const current = () => ticket === groupSelection && info.isConnected && el.classList.contains('on');
+  el.querySelectorAll('.group-station').forEach(row => row.setAttribute('aria-pressed', String(row.dataset.id === g.id)));
+  $('#comm-channel-title').textContent = g.name;
+  chat.innerHTML = commEmpty('hourglass','Opening channel...');
+  info.textContent = 'Loading group...';
   let member = false, members = [];
   try {
     const ms = await getDocs(collection(db, `groups/${g.id}/members`));
@@ -4353,22 +4405,26 @@ async function openGroup(g) {
     member = !!user && ms.docs.some(d => d.id === user.uid);
   } catch {}
   const shown = members.filter(m => !blocked.has(m.id));
-  const mprof = await Promise.all(shown.map(m => getProfile(m.id)));
-  el.innerHTML = `<div class="pwrap"><button class="b s" id="bk" style="width:auto;display:inline-block">← All groups</button>
-   <div class="pcard win"><div class="tbar">${sprite(g.private ? 'shadow' : 'ghost', 14)}<span>GROUP</span>${g.private ? `<span class="badge blood" style="margin-left:auto">${pxi('lock', 9)} PRIVATE</span>` : '<span class="badge" style="margin-left:auto">PUBLIC</span>'}</div>
-   <div class="pad"><h2 class="ttl2">${esc(g.name)}</h2>
+  if (!current()) return;
+  if (member || adm) { chat.onDock = () => openGroup(g); mountChat(chat, g, !member); }
+  else chat.innerHTML = commEmpty('lock','Join to open this channel','Group details and membership actions are in Group info.');
+  info.innerHTML = `<div class="comm-details"><span class="comm-access">${sprite(g.private ? 'lock' : 'eye',12)} ${g.private ? 'Private group' : 'Public group'}</span><h2>${esc(g.name)}</h2>
    <div class="kv"><span>${pxi('pin', 11)} Place</span><b>${esc(g.place || '—')}</b></div><div class="kv"><span>${pxi('cal', 11)} When</span><b>${esc(g.when || '—')}</b></div><div class="kv"><span>Organizer</span><b>${plink(g.authorID, g.authorName)}</b></div>
    ${g.description ? `<p class="pbody2">${esc(g.description)}</p>` : ''}
    <div class="row gacts">
-   ${member || adm ? `<button class="b" id="oc">${sprite('chat', 16)} Open group chat</button>` : ''}
+   ${member || adm ? `<button class="b" id="oc">${sprite('chat', 16)} Pop out chat</button>` : ''}
    ${!member && !adm ? '<button class="b" id="jn">＋ Join group</button>' : ''}
    ${g.private && (member || adm) ? '<button class="b s" id="iv">' + sprite('link', 16) + ' Invite link</button>' : ''}
    ${typeof g.lat === 'number' ? '<button class="b s" id="sm">Show on map</button>' : ''}
    </div>
    <div class="acts">${member && !owner ? '<button class="lnk" id="lv">Leave group</button>' : ''}${owner || adm ? '<button class="lnk red" id="dg">Delete group</button>' : '<button class="lnk" id="rg">Report group</button>'}</div>
-   ${g.private ? '<p class="meta">' + sprite('lock', 14) + ' Private group. Chats may be reviewed by the site administrator to enforce the rules.</p>' : ''}</div></div>
-   <section class="panel win"><div class="tbar"><span>MEMBERS · ${shown.length}</span></div><div class="pad"><div class="fgrid" id="mem">${shown.map((m, i) => `<div class="fcard raised"><a href="#" class="prof" data-uid="${esc(m.id)}" style="border:0;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%">${avatarHtml(mprof[i], true)}<span>${esc(mprof[i]?.name || m.name)}</span></a>${m.id === g.authorID ? '<span class="badge">ORGANIZER</span>' : ''}${(owner || adm) && m.id !== g.authorID ? `<button class="lnk red" data-kick="${esc(m.id)}">remove</button>` : ''}</div>`).join('') || '<p class="meta">—</p>'}</div></div></section></div>`;
-  $('#bk').onclick = groupList;
+   ${g.private ? '<p class="meta">' + sprite('lock', 14) + ' Private group. Chats may be reviewed by the site administrator to enforce the rules.</p>' : ''}</div>
+   <section class="panel win"><div class="tbar"><span>MEMBERS · ${shown.length}</span></div><div class="pad"><div class="fgrid" id="mem">${shown.map(m => `<div class="fcard raised"><a href="#" class="prof" data-uid="${esc(m.id)}" style="border:0;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%"><span data-member-avatar="${esc(m.id)}">${commAvatar(profCache.get(m.id))}</span><span>${esc(profCache.get(m.id)?.name || m.name || "Member")}</span></a>${m.id === g.authorID ? '<span class="badge">ORGANIZER</span>' : ''}${(owner || adm) && m.id !== g.authorID ? `<button class="lnk red" data-kick="${esc(m.id)}">remove</button>` : ''}</div>`).join('') || '<p class="meta">No visible members.</p>'}</div></div></section>`;
+  for (const m of shown) getProfile(m.id).then(profile => {
+    if (!current()) return;
+    const avatar = info.querySelector('[data-member-avatar="'+CSS.escape(m.id)+'"]');
+    if (avatar) { avatar.innerHTML = commAvatar(profile); avatar.nextElementSibling.textContent = profile?.name || m.name || 'Member'; }
+  });
   $('#mem').onclick = async e => { const k = e.target.closest('[data-kick]'); if (!k) return;
     try { await deleteDoc(doc(db, `groups/${g.id}/members`, k.dataset.kick)); openGroup(g); } catch { toast('Could not remove.'); } };
   if ($('#oc')) $('#oc').onclick = () => openChatPop(g.id);
@@ -4376,7 +4432,7 @@ async function openGroup(g) {
     sheet(`<h3>Invite link</h3><p class="meta">Anyone with this link can join. Share it only with people you trust.</p><input id="il" readonly value="${esc(link)}"><button class="b" id="cp">Copy</button><button class="b s" id="cx">Close</button>`);
     $('#cx').onclick = closeSheet; $('#cp').onclick = async () => { $('#il').select(); try { await navigator.clipboard.writeText(link); $('#cp').textContent = 'Copied!'; } catch {} }; };
   if ($('#sm')) $('#sm').onclick = () => { showView('mapv'); setTimeout(() => map.setView([g.lat, g.lon], 13), 60); };
-  if ($('#jn')) $('#jn').onclick = () => { if (!canPost()) return; safetySheet(async () => { try { await joinGroup(g.id); openGroup(g); sfx('success'); } catch { toast('Could not join.'); } }); };
+  if ($('#jn')) $('#jn').onclick = () => { if (!canPost()) return; safetySheet(async () => { try { await joinGroup(g.id); groupList(); openGroup(g); sfx('success'); } catch { toast('Could not join.'); } }); };
   if ($('#lv')) $('#lv').onclick = async () => { const b = writeBatch(db); b.delete(doc(db, `groups/${g.id}/members`, user.uid)); b.delete(doc(db, `users/${user.uid}/memberships`, g.id)); await b.commit(); groupList(); };
   if ($('#dg')) $('#dg').onclick = async () => { await deleteDoc(doc(db, 'groups', g.id)); groupList(); };
   if ($('#rg')) $('#rg').onclick = async () => { await report('group', g.id); groupList(); };
@@ -4401,6 +4457,11 @@ function chatPopEl() {
 }
 function chatWindow(gid) { history.replaceState(null, '', location.pathname); openChatPop(gid); }
 async function openChatPop(gid) {
+  const inline = $('#comm-chat');
+  if (inline && inline.querySelector('.comm-session')) {
+    inline.innerHTML = '<div class="comm-empty"><button class="b s">Open chat here</button></div>';
+    inline.querySelector('button').onclick = inline.onDock;
+  }
   const w = chatPopEl(); stopChat(); popGid = gid; popUnread = 0; chatGid = null;
   w.classList.add('open'); w.classList.remove('min');
   if (!user) { w.innerHTML = '<div class="cpbody pad"><p>Sign in to open this chat.</p></div>'; return; }
@@ -4408,10 +4469,11 @@ async function openChatPop(gid) {
   $('#cpx').onclick = closeChatPop;
   let g, member = false;
   try { const gs = await getDoc(doc(db, 'groups', gid)); if (!gs.exists()) throw 0; g = {id: gs.id, ...gs.data()}; member = (await getDoc(doc(db, `groups/${gid}/members`, user.uid))).exists(); }
-  catch { w.innerHTML = `<div class="cphead"><span class="cptitle"><b>Chat</b></span><button class="cpbtn" id="cpx" aria-label="Close chat">${pxi('x', 12)}</button></div><p class="pad">Chat not found, or you are not a member of this group.</p>`; $('#cpx').onclick = closeChatPop; return; }
-  if (!member && !isAdmin()) { closeChatPop(); toast('You are not a member of this group.'); return; }
+  catch { if (popGid !== gid) return; w.innerHTML = `<div class="cphead"><span class="cptitle"><b>Chat</b></span><button class="cpbtn" id="cpx" aria-label="Close chat">${pxi('x', 12)}</button></div><p class="pad">Chat not found, or you are not a member of this group.</p>`; $('#cpx').onclick = closeChatPop; return; }
   if (popGid !== gid) return;
+  if (!member && !isAdmin()) { closeChatPop(); toast('You are not a member of this group.'); return; }
   let mcount = '·'; try { mcount = (await getCountFromServer(collection(db, `groups/${gid}/members`))).data().count; } catch {}
+  if (popGid !== gid) return;
   w.innerHTML = `<div class="cphead" id="cph"><span class="cpava">${sprite(g.private ? 'shadow' : 'ghost', 26)}</span>
       <span class="cptitle"><b>${esc(g.name)} <em id="cpun" class="cpun" hidden>0</em></b><small><i class="cpdot"></i>${mcount} members${g.place ? ' · ' + esc(g.place) : ''}${!member ? ' · admin view' : ''}</small></span>
       <button class="cpbtn" id="cpm" aria-label="Members" title="Members">${pxi('users', 16)}</button><button class="cpbtn" id="cpn" aria-label="Minimize" title="Minimize">▁</button><button class="cpbtn" id="cpx" aria-label="Close chat" title="Close">${pxi('x', 12)}</button></div>
@@ -4454,8 +4516,27 @@ async function fillAtt(gid, n) {
   } catch { n.innerHTML = sprite('warn', 14) + ' attachment unavailable'; }
 }
 
+function commAvatar(profile) {
+  if (!profile?.avatar || !JPEG.test(profile.avatar)) return sprite('ghost',24);
+  return `<comm-avatar><img alt="" src="${profile.avatar}"></comm-avatar>`;
+}
+customElements.define('comm-avatar', class extends HTMLElement {
+  connectedCallback() {
+    const img = this.querySelector('img');
+    if (!img) return;
+    const draw = () => {
+      if (!img.naturalWidth || !this.contains(img)) return;
+      const tile = document.createElement('canvas'); tile.width = tile.height = 20;
+      tile.getContext('2d').drawImage(img,0,0,20,20); this.replaceChildren(tile);
+    };
+    if (img.complete) draw(); else img.onload = draw;
+  }
+});
 function mountChat(box, g, readonly) {
-  box.innerHTML = '<div class="mlwrap"><div id="ml"></div><button class="jump raised" id="jump" hidden>' + pxi('down', 12) + ' New messages</button></div>' + (readonly ? '<p class="meta" style="padding:8px 12px">Admin view (read-only).</p>' :
+  box.replaceChildren();
+  const content = document.createElement('div'); content.className = 'comm-session'; box.append(content);
+  const $ = selector => content.querySelector(selector);
+  content.innerHTML = '<div class="mlwrap"><div id="ml"></div><button class="jump raised" id="jump" hidden>' + pxi('down', 12) + ' New messages</button></div>' + (readonly ? '<p class="meta" style="padding:8px 12px">Admin view (read-only).</p>' :
     `<div class="composer"><div id="rec" class="recbar" style="display:none"></div>
      <div class="cbar sunken"><button class="cbtn" id="at" aria-label="Attach photo or file" title="Attach">${pxi('clip', 16)}</button><textarea id="mi" rows="1" maxlength="1000" placeholder="Message the group…" title="Enter to send, Shift+Enter for a new line"></textarea><button class="cbtn" id="mic" aria-label="Record voice message" title="Voice message">${pxi('mic', 16)}</button><button class="cbtn send" id="ms" aria-label="Send" title="Send">${pxi('send', 16)}</button></div>
      <input type="file" id="fi" hidden><p class="meta chint">Files up to 650 KB · voice up to 60 s · the site administrator may review chats</p></div>`);
@@ -4474,10 +4555,10 @@ function mountChat(box, g, readonly) {
       ? `<button class="dl filechip" data-mid="${esc(m.id)}" data-name="${esc(a.name)}">${sprite('doc', 14)} <span>${esc(a.name)}</span><small>${Math.max(1, Math.round((a.size || 0) / 1024))} KB</small></button>`
       : `<div class="att" data-mid="${esc(m.id)}" data-kind="${esc(a.kind)}">${sprite('hourglass', 14)} ${a.kind === 'audio' ? 'Voice message…' : 'Photo…'}</div>`;
     const acts = `${me || isAdmin() ? `<u data-a="del" data-id="${esc(m.id)}" title="Delete">${sprite('trash', 12)}</u>` : ''}${me ? '' : `<u data-a="rep" data-id="${esc(m.id)}" title="Report">${sprite('flag', 12)}</u>`}`;
-    d.innerHTML = `${me ? '' : `<span class="mav" data-av="${esc(m.authorID)}">${cont ? '' : avatarHtml(profCache.get(m.authorID), true)}</span>`}
-      <div class="bubble">${me || cont ? '' : `<div class="mname" style="--nc:${nameColor(m.authorID)}">${plink(m.authorID, m.authorName)}</div>`}${body}<div class="mfoot"><span class="t">${hhmm(m.createdAt)}</span><span class="macts">${acts}</span></div></div>`;
+    d.innerHTML = `<span class="mav" data-av="${esc(m.authorID)}">${cont ? '' : commAvatar(profCache.get(m.authorID))}</span>
+      <div class="bubble">${cont ? '' : `<div class="mname" style="--nc:${nameColor(m.authorID)}">${plink(m.authorID, m.authorName)}</div>`}${body}<div class="mfoot"><span class="t">${hhmm(m.createdAt)}</span><span class="macts">${acts}</span></div></div>`;
     ml.appendChild(d); const at = d.querySelector('.att'); if (at) io.observe(at);
-    if (!me && !cont && !profCache.has(m.authorID)) getProfile(m.authorID).then(pr => document.querySelectorAll(`#m_${CSS.escape(m.id)} .mav`).forEach(n => n.innerHTML = avatarHtml(pr, true)));
+    if (!cont && !profCache.has(m.authorID)) getProfile(m.authorID).then(pr => content.querySelectorAll(`#m_${CSS.escape(m.id)} .mav`).forEach(n => n.innerHTML = commAvatar(pr)));
   };
   const unsub = onSnapshot(query(collection(db, `groups/${g.id}/messages`), orderBy('createdAt'), limitToLast(100)), snap => {
     const near = first || ml.scrollHeight - ml.scrollTop - ml.clientHeight < 140;
@@ -4487,8 +4568,8 @@ function mountChat(box, g, readonly) {
       else if (ch.type === 'removed') document.getElementById('m_' + m.id)?.remove();
       else { const t = document.querySelector(`#m_${m.id} .t`); if (t) t.textContent = hhmm(m.createdAt); }
     });
-    if (first && !snap.docs.length) ml.innerHTML = `<div class="cempty">${sprite('ghost', 48)}<b>It's quiet here…</b><p>No messages yet. Say hi to the group!</p></div>`;
-    else if (snap.docs.length) ml.querySelector(':scope > .cempty')?.remove();
+    if (!ml.querySelector('.mrow')) ml.innerHTML = commEmpty('chat','No messages yet', readonly ? '' : 'Send the first transmission.');
+    else ml.querySelector(':scope > .comm-empty')?.remove();
     first = false; if (near) ml.scrollTop = ml.scrollHeight;
   }, () => { ml.innerHTML = '<p class="err">Chat unavailable.</p>'; });
   unsubChat = () => { unsub(); io.disconnect(); clearInterval(tick); if (rec) rec.cancel(); };
@@ -4518,7 +4599,7 @@ function mountChat(box, g, readonly) {
     const t = $('#mi').value.trim(); if (!t) return;
     const keep = $('#mi').value; $('#mi').value = ''; grow();
     try { await addDoc(collection(db, `groups/${g.id}/messages`), {text: t.slice(0, 1000), ...who(), createdAt: serverTimestamp()}); sfx('click', 0.3); ml.scrollTop = ml.scrollHeight; }
-    catch { $('#mi').value = keep; grow(); toast('Could not send message.'); }
+    catch { if (!content.isConnected) return; $('#mi').value = keep; grow(); toast('Could not send message.'); }
   };
   const grow = () => { const ta = $('#mi'); if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; };
   $('#mi').addEventListener('input', grow);
@@ -4535,6 +4616,7 @@ function mountChat(box, g, readonly) {
   const startRec = async () => {
     if (!window.MediaRecorder || !navigator.mediaDevices) { toast('Voice recording is not supported in this browser.'); return; }
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); } catch { toast('Microphone access was denied.'); return; }
+    if (!content.isConnected) { stream.getTracks().forEach(track => track.stop()); return; }
     const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
     const mr = new MediaRecorder(stream, {...(mt ? {mimeType: mt} : {}), audioBitsPerSecond: 24000});
     const chunks = []; let cancelled = false; const t0 = Date.now();
