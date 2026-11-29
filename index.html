@@ -1770,6 +1770,34 @@ function gateSync() {
   $('#gResend').onclick = async () => { try { await sendEmailVerification(user); $('#gMsg').textContent = 'Sent again.'; } catch { $('#gMsg').textContent = 'Please wait a minute before sending again.'; } };
   $('#gOut').onclick = () => signOut(auth);
 }
+async function loadDirectory() {
+  if (!isAdmin()) return;
+  const box = $('#directory'), open = $('#directory-open');
+  open.disabled = true;
+  box.innerHTML = '<p role="status">Loading users...</p>';
+  try {
+    const [profiles, accounts] = await Promise.all(['users','private'].map(name => getDocs(collection(db,name))));
+    if (!box.isConnected || !isAdmin()) return;
+    const byId = new Map();
+    accounts.forEach(d => byId.set(d.id, {id:d.id, email:d.get('email') || ''}));
+    profiles.forEach(d => byId.set(d.id, {...byId.get(d.id), id:d.id, name:d.get('name') || ''}));
+    const users = [...byId.values()].sort((a,b) => (a.name || a.email || a.id).localeCompare(b.name || b.email || b.id));
+    open.hidden = true;
+    box.innerHTML = '<input type="search" aria-label="Search users by nickname, email or UID" placeholder="Search nickname, email or UID"><p class="meta" role="status"></p><div class="directory-results"></div><button class="b s">Show more</button><a class="lnk" href="https://console.firebase.google.com/project/appalachian-haunted-map/authentication/users" target="_blank" rel="noopener">All Firebase Authentication accounts</a>';
+    const input = box.querySelector('input'), more = box.querySelector('button');
+    let count = 40;
+    function renderUsers() {
+      const q = input.value.trim().toLowerCase();
+      const matches = users.filter(u => [u.name,u.email,u.id].some(v => v?.toLowerCase().includes(q)));
+      box.querySelector('[role=status]').textContent = matches.length + ' users found';
+      box.querySelector('.directory-results').innerHTML = matches.slice(0,count).map(u => '<div class="item">'+plink(u.id,u.name || u.email || u.id)+'<div class="meta">'+esc(u.email || '')+' '+esc(u.id)+'</div></div>').join('');
+      more.hidden = matches.length <= count;
+    }
+    input.oninput = () => { count = 40; renderUsers(); };
+    more.onclick = () => { count += 40; renderUsers(); };
+    renderUsers();
+  } catch { box.textContent = 'Could not load users. Try again.'; open.disabled = false; }
+}
 function profile() {
   gateSync();
   const el = $('#profile'); pageBg(el, null);
@@ -1786,13 +1814,13 @@ function profile() {
       <div class="kv"><span>${sprite('check', 14)} Status</span><b>${user.emailVerified ? '<span class="ok">Verified</span>' : '<span class="err">Not verified</span>'}</b></div><div class="kv"><span>${sprite('calendar', 14)} Member since</span><b>${esc(since)}</b></div>
       ${user.emailVerified ? '' : '<button class="b" id="vf">Verify email</button>'}<div class="accbtns"><button class="b s" id="so">${sprite('door', 16)} Sign out</button><button class="b s" id="bl">${sprite('noentry', 16)} Blocked users</button><button class="b d" id="da">${sprite('trash', 16)} Delete account</button></div>`, '', 'lock')}
     ${pPanel('CONTACT', discordBtn() + '<button class="b s" id="fb-open">' + sprite('mail', 16) + ' Send feedback</button>', '', 'mail')}
-    ${isAdmin() ? `<div class="admhead">${sprite('shield', 18)}<span>ADMIN CONSOLE</span><i></i></div>` + pPanel('ADMIN · REPORTS', '<div id="adm"><p class="meta">Loading…</p></div>', ' style="grid-column:1/-1"', 'flag') + pPanel('ADMIN · BANNED USERS', '<div id="admb"><p class="meta">Loading…</p></div>', '', 'noentry') + pPanel('ADMIN · ACCOUNT DELETIONS', '<div id="admd"><p class="meta">Loading…</p></div>', '', 'trash') + pPanel('ADMIN · LOCATIONS', '<div id="adml"><p class="meta">Loading…</p></div>', ' style="grid-column:1/-1"', 'pin') : ''}
+    ${isAdmin() ? `<div class="admhead">${sprite('shield', 18)}<span>ADMIN CONSOLE</span><i></i></div>` + pPanel('ADMIN · USERS', '<button class="b s" id="directory-open">Browse users</button><div id="directory"></div>', ' style="grid-column:1/-1"', 'people') + pPanel('ADMIN · REPORTS', '<div id="adm"><p class="meta">Loading…</p></div>', ' style="grid-column:1/-1"', 'flag') + pPanel('ADMIN · BANNED USERS', '<div id="admb"><p class="meta">Loading…</p></div>', '', 'noentry') + pPanel('ADMIN · ACCOUNT DELETIONS', '<div id="admd"><p class="meta">Loading…</p></div>', '', 'trash') + pPanel('ADMIN · LOCATIONS', '<div id="adml"><p class="meta">Loading…</p></div>', ' style="grid-column:1/-1"', 'pin') : ''}
   </div>${links()}</div>`;
   if (!user.emailVerified) $('#vf').onclick = () => verifySheet();
   syncPrivate();
   if (user.emailVerified) myProfileSection();
   else { $('#myp').innerHTML = profileCard(null, user.displayName, {self: true}); $('#fpanel').innerHTML = '<p class="meta">Verify your email to customise your profile and add friends.</p>'; }
-  if (isAdmin()) { loadReports(); loadBans(); loadAdmLocs(); }
+  if (isAdmin()) { $('#directory-open').onclick = loadDirectory; loadReports(); loadBans(); loadAdmLocs(); }
   $('#so').onclick = () => signOut(auth);
   $('#bl').onclick = async () => {
     const ids = [...blocked]; const prs = await Promise.all(ids.map(id => getProfile(id).catch(() => null)));
@@ -2197,7 +2225,7 @@ async function openProfile(uid) {
   if ($('#bk2')) $('#bk2').onclick = async () => { await block(uid); toast('Blocked. They can no longer see your status, invite you, send friend requests or watch your streams.'); };
   if ($('#ubk')) $('#ubk').onclick = async () => { await unblock(uid); openProfile(uid); };
   $('#rp2').onclick = () => report('user', uid);
-  if (p) pageBg($('#sheetBody'), p.pbg);
+  if (p) pageBg($('#sheetBody .pcard'), p.pbg);
   $('#cx').onclick = closeSheet;
   const draw = async () => {
     const st = await friendState(uid), box = $('#fbtn'); if (!box) return;
@@ -2229,8 +2257,8 @@ async function openProfile(uid) {
 async function myProfileSection() {
   const box = $('#myp'); if (!box || !user) return;
   const p = await getProfile(user.uid, true);
-  pageBg($('#profile'), p?.pbg);
   box.innerHTML = profileCard(p, user.displayName, {self: true, admin: isAdmin(), title: 'MY PROFILE', statsId: 'mystats', action: '<button class="b" id="ep">' + sprite('pencil', 16) + ' Edit profile</button>', pres: '<span class="pres on"><i></i>Online</span><span class="meta">Others see when you were last online.</span>'});
+  pageBg(box.querySelector('.pcard'), p?.pbg);
   const fp = $('#fpanel'); if (!fp) return;
   fp.innerHTML = `
     <div class="search sunken" style="max-width:none;margin:6px 0"><svg viewBox="0 0 8 8" width="16" height="16" fill="#8798AA" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM1 4h4v1h-4zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1z"/></svg><input id="fsq" maxlength="30" placeholder="Find people by nickname…" aria-label="Find people by nickname" autocomplete="off" enterkeyhint="search"></div>
@@ -2294,7 +2322,6 @@ function editProfile(p0) {
     $('#avp').innerHTML = avatarHtml({avatar, frame: document.querySelector('#frs input:checked')?.value});
     const pbId = document.querySelector('#bgs input:checked')?.value, pb = bgUrl(pbId);
     $('#bnp').innerHTML = banner ? `<img alt="" src="${banner}">` : pb ? bannerHtml(pbId) : sprite('ghost', 48);
-    pageBg($('#sheetBody'), document.querySelector('#pbgs input:checked')?.value);       // live preview of the page background behind the form
   };
   paint();
   $('#frs').onchange = paint; $('#bgs').onchange = paint; $('#pbgs').onchange = paint;
@@ -3148,7 +3175,8 @@ const G = {mode: null, s: null, me: null, rid: null, room: null, unsub: null, ti
 const gEl = () => $('#games');
 const isBotId = p => String(p).startsWith('bot:');
 const tableAvatars = new Map();
-const stopOnline = () => { tableAvatars.clear(); if (G.unsub) { G.unsub(); G.unsub = null; } clearInterval(G.tick); G.tick = null; };
+let pendingCardMove = null;
+const stopOnline = () => { pendingCardMove = null; tableAvatars.clear(); if (G.unsub) { G.unsub(); G.unsub = null; } clearInterval(G.tick); G.tick = null; };
 const resetGame = () => { stopOnline(); clearTimeout(G.botT); Object.assign(G, {mode: null, s: null, rid: null, room: null, lastMv: -1}); };
 
 function gamesHome() {
@@ -3483,7 +3511,7 @@ function renderTable() {
   }
   fitHand(); bindHandDrag();
   if ($('#hboo')) $('#hboo').onclick = pressBoo;
-  if (s.moves === 0 && G.dealtFor !== dkey) { G.dealtFor = dkey; setTimeout(() => dealAnim(s), 80); }
+  if (G.mode === 'local' && s.moves === 0 && G.dealtFor !== dkey) { G.dealtFor = dkey; setTimeout(() => dealAnim(s), 80); }
   else { cardSounds(prev, s); animateChanges(prev, s, before); fwReact(prev, s); }
   if (myTurn && !G.wasMyTurn) G.myTurnAt = Date.now(); G.wasMyTurn = myTurn;
   if ($('#hplaysel')) $('#hplaysel').onclick = playSelection;
@@ -3608,7 +3636,7 @@ async function dealAnim(s) {
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function snapRects() {
   const r = {seats: {}};
-  document.querySelectorAll('#games .seat[data-seat]').forEach(n => { r.seats[n.dataset.seat] = n.getBoundingClientRect(); });
+  document.querySelectorAll('#games [data-seat]').forEach(n => { r.seats[n.dataset.seat] = n.getBoundingClientRect(); });
   ['hpile', 'hdraw', 'hhand'].forEach(id => { const n = document.getElementById(id); if (n) r[id] = n.getBoundingClientRect(); });
   return r;
 }
@@ -3634,7 +3662,8 @@ function animateChanges(prev, s, before) {
   if (lastChanged && s.discard.length !== prev.discard.length || lastChanged && H.top(s) !== H.top(prev)) {
     if (G.selfFly && s.last.p === me) G.selfFly = false;
     else { const from = s.last.p === me ? before.hhand : (before.seats[s.last.p] || now.seats[s.last.p]);
-      hideTopUntil(fly(cardHtml(s.last.card, 'big'), from, now.hpile, {rot: -18 + Math.random() * 36})); }
+      const flight = fly(cardHtml(s.last.card, 'big'), from, now.hpile, {rot: -18 + Math.random() * 36});
+      if (G.mode === 'local') hideTopUntil(flight); }
   }
   s.order.forEach((p, i) => {
     const gained = (s.hands[p]?.length || 0) - (prev.hands[p]?.length || 0);
@@ -3677,7 +3706,8 @@ function bindHandDrag() {
       const pile = $('#hpile').getBoundingClientRect(); c.style.transform = ''; c.style.left = cr.left + 'px'; c.style.top = cr.top + 'px';
       const a = c.animate([{transform: 'scale(1.08)'}, {transform: `translate(${pile.left + pile.width / 2 - cr.left - cr.width / 2}px,${pile.top + pile.height / 2 - cr.top - cr.height / 2}px) scale(1.25)`}],
         {duration: 200, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards'});
-      let dn = false; const fin = () => { if (dn) return; dn = true; c.remove(); if (G.sel?.length) playSelection(true); else playCard(card, true); }; a.onfinish = fin; setTimeout(fin, 350);
+      a.onfinish = () => c.remove(); setTimeout(() => c.remove(), 350);
+      if (G.sel?.length) playSelection(true); else playCard(card, true);
     } else {
       const a = c.animate([{transform: c.style.transform}, {transform: 'translate(0,0) rotate(0) scale(1)'}], {duration: 220, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'forwards'});
       let dn = false; const fin = () => { if (dn) return; dn = true; c.remove(); s0.b.style.opacity = ''; }; a.onfinish = fin; setTimeout(fin, 380);
@@ -3707,7 +3737,8 @@ function clickPlay(b) {
   if (card[0] === 'w') { playCard(card); return; }
   const from = b.getBoundingClientRect(), to = $('#hpile')?.getBoundingClientRect();
   b.style.visibility = 'hidden';
-  fly(cardHtml(card, 'big'), from, to, {dur: 260}).then(() => playCard(card, true));
+  fly(cardHtml(card, 'big'), from, to, {dur: 180});
+  playCard(card, true);
 }
 function pressBoo() {
   if (!G.s?.boo || G.s.boo.p !== G.me) return;
@@ -3794,7 +3825,10 @@ function openRoom(id) {
     if (r.status === 'lobby') { G.mode = 'lobby'; G.s = null; renderLobby(); maybeAutoStart(); return; }
     let s; try { s = JSON.parse(r.st); } catch { return; }
     if (s.moves !== G.lastMv) { G.lastMv = s.moves; G.lastAt = Date.now(); }
-    G.s = s; G.mode = 'online'; renderTable();
+    const alreadyShown = pendingCardMove?.state === r.st && pendingCardMove.preview === G.s;
+    pendingCardMove = null;
+    G.s = s; G.mode = 'online';
+    if (alreadyShown) paintTimer(); else renderTable();
   }, () => { toast('Lost connection to the table.'); });
   G.tick = setInterval(onlineTick, 500);
 }
@@ -3848,20 +3882,34 @@ function maybeAutoStart() {
   const n = seatsOf(r).length; if (n >= 4 || (n >= 2 && Date.now() - (r.at || 0) > 30000)) startOnline();
 }
 async function onlineMove(p, mvOrFn, expectMoves) {
-  if (G.busy) return; G.busy = true;
-  const ref = roomRef(G.rid);
+  if (G.busy || pendingCardMove) return; G.busy = true;
+  const id = G.rid, ref = roomRef(id);
+  let pending;
   try {
+    if (p === G.me && typeof mvOrFn !== 'function') {
+      const preview = H.apply(G.s, p, mvOrFn);
+      pending = {base:G.room.st, preview, state:JSON.stringify(preview)};
+      pendingCardMove = pending;
+      G.s = preview;
+      renderTable();
+    }
     await runTransaction(db, async tx => {
       const sn = await tx.get(ref); if (!sn.exists()) throw 'gone';
       const r = sn.data(), s = JSON.parse(r.st);
       if (expectMoves !== undefined && s.moves !== expectMoves) throw 'stale';
-      const ns = typeof mvOrFn === 'function' ? mvOrFn(s) : H.apply(s, p, mvOrFn);
+      if (pending && r.st !== pending.base) throw 'stale';
+      const ns = pending ? pending.preview : typeof mvOrFn === 'function' ? mvOrFn(s) : H.apply(s, p, mvOrFn);
       const state = JSON.stringify(ns);
       if (state === r.st) return;
       tx.update(ref, {st: state, mv: ns.moves, deadline: Date.now() + 30000, status: ns.winner ? 'done' : 'playing'});
     });
-  } catch (e) { if (e !== 'stale' && p === G.me) { csfx('tap'); G.selfFly = false; renderTable(); } }
-  G.busy = false;
+  } catch (e) {
+    if (G.rid === id && pending && pendingCardMove === pending) {
+      pendingCardMove = null; G.s = JSON.parse(G.room.st);
+      G.selfFly = false; G.overPlayed = false; renderTable();
+    }
+    if (G.rid === id && p === G.me && e !== 'stale') csfx('tap');
+  } finally { if (G.rid === id) G.busy = false; }
 }
 // every client keeps the table moving: bots, timeouts, auto-start
 function onlineTick() {
