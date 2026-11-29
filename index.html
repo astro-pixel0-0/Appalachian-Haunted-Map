@@ -1747,7 +1747,7 @@ function verifySheet(sent) {
     if (user.emailVerified) { closeSheet(); profile(); } else $('#m').textContent = 'Not verified yet.'; };
 }
 handleActionLink();
-onAuthStateChanged(auth, u => { user = u; if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
+onAuthStateChanged(auth, u => { user = u; if (u) finishHostDeparture(); if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
 const pPanel = (title, body, extra = '', ic = '') => `<section class="panel win${/^ADMIN/.test(title) ? ' adm' : ''}"${extra}><div class="tbar">${ic ? sprite(ic, 14) : ''}<span>${title}</span></div><div class="pad">${body}</div></section>`;
 // ---------- access gate: the site is only for signed-in users with a verified email ----------
 let gateOpened = false;
@@ -3192,7 +3192,7 @@ function gamesHome() {
       <button class="lnk" id="hcode">Join by room code</button> · <button class="lnk" id="hrules">How to play</button></div></div></div>
     <div class="pgrid"><section class="panel win"><div class="tbar"><span>INVITES</span></div><div class="pad" id="hinv"><p class="meta">${user ? 'No invites right now.' : 'Sign in to play online with friends.'}</p></div></section>
     <section class="panel win"><div class="tbar"><span>MORE GAMES</span></div><div class="pad"><p class="meta">More mini games are on the way. Ideas? Send feedback from your profile.</p></div></section></div></div>`;
-  $('#hbot').onclick = botSetup; $('#hqm').onclick = quickMatch; $('#hfr').onclick = () => createRoom(false); $('#hrules').onclick = rulesSheet;
+  $('#hbot').onclick = botSetup; $('#hqm').onclick = quickMatch; $('#hfr').onclick = createRoom; $('#hrules').onclick = rulesSheet;
   $('#hcode').onclick = () => { sheet(`<h3>Join a table</h3><input id="hc" placeholder="Room code or invite link"><button class="b" id="go">Join</button><button class="b s" id="cx">Cancel</button>`);
     $('#cx').onclick = closeSheet; $('#go').onclick = () => { const v = $('#hc').value.split('#haunt=').pop().trim().replace(/[^A-Za-z0-9]/g, ''); closeSheet(); if (v) joinRoom(v); }; };
   drawInvites();
@@ -3806,45 +3806,123 @@ function leaveTable() {
 // ---------- online rooms (Firestore: haunt/{room}) ----------
 const roomRef = id => doc(db, 'haunt', id);
 const seatsOf = r => r.seats || [];
-async function createRoom(pub = false) {
-  if (!canPost()) return;
-  const ref = doc(collection(db, 'haunt')), me = user.uid;
+// The next page can finish a reload even if the old page's connection is already gone.
+const hostDepartureKey = 'haunt.hostDeparture';
+addEventListener('pagehide', event => {
+  const r = G.room;
+  if (event.persisted || !G.unsub || !r || r.host !== user?.uid || !G.rid) return;
+  try { sessionStorage.setItem(hostDepartureKey, JSON.stringify({id:G.rid, uid:r.host, at:r.at})); } catch {}
+});
+let departureInFlight = false, departureRetry;
+async function finishHostDeparture() {
+  if (departureInFlight || !user) return;
+  let raw, note;
+  try { raw = sessionStorage.getItem(hostDepartureKey); note = JSON.parse(raw); } catch { return; }
+  if (!note || note.uid !== user.uid) return;
+  departureInFlight = true;
   try {
-    await setDoc(ref, {host: me, public: !!pub, status: 'lobby', players: [me], seats: [me], names: {[me]: myName()}, bots: {}, createdAt: serverTimestamp(), at: Date.now()});
-    openRoom(ref.id);
-  } catch { toast('Could not create a table. Publish the latest Firestore rules.'); }
-}
-async function joinRoom(id) {
-  if (!canPost()) return;
-  try {
+    const ref = roomRef(note.id);
     await runTransaction(db, async tx => {
-      const sn = await tx.get(roomRef(id)); if (!sn.exists()) throw 'gone';
-      const r = sn.data(); if (r.players.includes(user.uid)) return;
-      if (r.status !== 'lobby') throw 'started'; if (seatsOf(r).length >= 4) throw 'full';
-      tx.update(roomRef(id), {players: [...r.players, user.uid], seats: [...seatsOf(r), user.uid], [`names.${user.uid}`]: myName()});
+      const snap = await tx.get(ref), room = snap.data();
+      if (!room || room.host !== note.uid || room.at !== note.at) return;
+      const game = room.st ? JSON.parse(room.st) : null;
+      const players = room.players.filter(p => p !== note.uid && !game?.out.includes(p));
+      if (!players.length) { tx.delete(ref); return; }
+      const patch = {host:players[0], players, seats:seatsOf(room).filter(p => p !== note.uid)};
+      if (room.status === 'playing') {
+        const next = H.leave(game, note.uid);
+        if (next.boo?.p === note.uid) next.boo = null;
+        Object.assign(patch, {st:JSON.stringify(next), mv:next.moves, status:next.winner ? 'done' : 'playing', deadline:Date.now()+30000});
+      }
+      tx.update(ref, patch);
     });
-    openRoom(id);
-  } catch (e) { toast(e === 'full' ? 'That table is full.' : e === 'started' ? 'That game has already started.' : 'Table not found or no longer available.'); }
+    if (sessionStorage.getItem(hostDepartureKey) === raw) sessionStorage.removeItem(hostDepartureKey);
+  } catch {
+    clearTimeout(departureRetry); departureRetry = setTimeout(finishHostDeparture, 5000);
+  } finally { departureInFlight = false; }
+}
+addEventListener('online', finishHostDeparture);
+function newLobby(pub) {
+  const me = user.uid;
+  return {host:me, public:pub, status:'lobby', players:[me], seats:[me], names:{[me]:myName()}, bots:{}, at:Date.now()};
+}
+async function createRoom() {
+  if (!canPost() || joining) return;
+  joining = true;
+  const ref = doc(collection(db, 'haunt')), room = newLobby(false);
+  try {
+    await setDoc(ref, {...room, createdAt:serverTimestamp()});
+    openRoom(ref.id, room);
+  } catch { toast('Could not create a table. Publish the latest Firestore rules.'); }
+  finally { joining = false; }
+}
+function gameStartFields(room) {
+  const seats = H.shuffle([...seatsOf(room)]), names = {}, bots = {};
+  for (const p of seats) {
+    names[p] = room.names[p] || 'Player';
+    if (isBotId(p)) bots[p] = room.bots?.[p] || 'normal';
+  }
+  const game = H.newGame(seats, names, bots);
+  return {status:'playing', st:JSON.stringify(game), mv:0, deadline:Date.now() + 30000};
+}
+function claimSeat(ref, publicOnly = false, createIfMissing = false) {
+  const me = user.uid, name = myName();
+  return runTransaction(db, async tx => {
+    const sn = await tx.get(ref);
+    if (!sn.exists()) {
+      if (!createIfMissing) throw 'gone';
+      const room = newLobby(true);
+      tx.set(ref, {...room, createdAt:serverTimestamp()});
+      return room;
+    }
+    const r = sn.data();
+    if (publicOnly && r.status !== 'lobby') throw 'started';
+    if (publicOnly && !r.public) throw 'gone';
+    if (r.players.includes(me)) return r;
+    if (r.status !== 'lobby') throw 'started';
+    if (seatsOf(r).length >= 4) throw 'full';
+    const joined = {...r, players:[...r.players, me], seats:[...seatsOf(r), me], names:{...r.names,[me]:name}};
+    const start = joined.public ? gameStartFields(joined) : {};
+    tx.update(ref, {players:joined.players, seats:joined.seats, [`names.${me}`]:name, ...start});
+    return {...joined, ...start};
+  });
+}
+let joining = false;
+async function joinRoom(id) {
+  if (!canPost() || joining) return;
+  joining = true;
+  gEl().innerHTML = '<div class="pwrap"><div class="empty win" role="status">Joining table...</div></div>';
+  try { openRoom(id, await claimSeat(roomRef(id))); }
+  catch (e) { gamesHome(); toast(e === 'full' ? 'That table is full.' : e === 'started' ? 'That game has already started.' : 'Table not found or no longer available.'); }
+  finally { joining = false; }
 }
 async function quickMatch() {
-  if (!canPost()) return;
+  if (!canPost() || joining) return;
+  joining = true;
   gEl().innerHTML = `<div class="pwrap"><div class="empty win">${sprite('eye', 48)}<p>Searching for a table…</p></div></div>`;
   try {
     const snap = await getDocs(query(collection(db, 'haunt'), where('status', '==', 'lobby'), where('public', '==', true), limit(20)));
     const open = snap.docs.filter(d => { const r = d.data(); return seatsOf(r).length < 4 && Date.now() - (r.at || 0) < 180000 && !r.players.includes(user.uid); });
-    for (const d of open) { try { await runTransaction(db, async tx => { const sn = await tx.get(d.ref), r = sn.data();
-        if (!sn.exists() || r.status !== 'lobby' || seatsOf(r).length >= 4) throw 'x';
-        tx.update(d.ref, {players: [...r.players, user.uid], seats: [...seatsOf(r), user.uid], [`names.${user.uid}`]: myName()}); });
-      openRoom(d.id); return; } catch {} }
-    await createRoom(true);
+    for (const d of open) {
+      try { openRoom(d.id, await claimSeat(d.ref, true)); return; }
+      catch (e) { if (!['gone','started','full'].includes(e)) throw e; }
+    }
+    // Concurrent searches with no visible lobby compete for the same seat transaction.
+    const epoch = Math.floor(Date.now() / 180000).toString(36);
+    for (let slot = 0; ; slot++) {
+      const ref = roomRef('quick' + epoch + 's' + slot);
+      try { openRoom(ref.id, await claimSeat(ref, true, true)); return; }
+      catch (e) { if (!['started','full','gone'].includes(e)) throw e; }
+    }
   } catch { toast('Matchmaking failed. Publish the latest Firestore rules.'); gamesHome(); }
+  finally { joining = false; }
 }
-function openRoom(id) {
+function openRoom(id, initialRoom) {
   stopOnline(); G.starting = false; G.busy = false; G.rid = id; G.mode = 'lobby'; G.me = user.uid; G.lastMv = -1; G.overPlayed = false;
   history.replaceState(null, '', location.pathname);
-  G.unsub = onSnapshot(roomRef(id), sn => {
-    if (!sn.exists()) { resetGame(); if (gEl().classList.contains('on')) { toast('The table was closed.'); gamesHome(); } return; }
-    const r = sn.data(), previous = G.room; G.room = r;
+  G.room = null; G.s = null;
+  function displayRoom(r) {
+    const previous = G.room; G.room = r;
     if (G.mode === "online" && previous?.st === r.st && previous.status === r.status) { paintTimer(); return; }
     if (r.status === 'lobby') { G.mode = 'lobby'; G.s = null; renderLobby(); maybeAutoStart(); return; }
     let s; try { s = JSON.parse(r.st); } catch { return; }
@@ -3853,16 +3931,25 @@ function openRoom(id) {
     pendingCardMove = null;
     G.s = s; G.mode = 'online';
     if (alreadyShown) paintTimer(); else renderTable();
+  }
+  if (initialRoom) displayRoom(initialRoom);
+  G.unsub = onSnapshot(roomRef(id), {includeMetadataChanges:true}, sn => {
+    if (initialRoom && sn.metadata.fromCache) return;
+    if (!sn.exists()) { resetGame(); if (gEl().classList.contains('on')) { toast('The table was closed.'); gamesHome(); } return; }
+    const r = sn.data();
+    if (G.room?.status === 'lobby' && r.status === 'lobby' &&
+        JSON.stringify([r.host,r.seats,r.names,r.bots]) === JSON.stringify([G.room.host,G.room.seats,G.room.names,G.room.bots])) return;
+    displayRoom(r);
   }, () => { toast('Lost connection to the table.'); });
   G.tick = setInterval(onlineTick, 500);
 }
 function renderLobby() {
   const r = G.room, el = gEl(); if (!r || !el.classList.contains('on')) return;
   const host = r.host === user.uid, seats = seatsOf(r), link = `${base()}#haunt=${G.rid}`;
-  const wait = r.public ? Math.max(0, 30 - Math.floor((Date.now() - (r.at || Date.now())) / 1000)) : null;
+  const friendsPanel = el.querySelector('#hfriends')?.closest('section');
   el.innerHTML = `<div class="pwrap"><div class="pcard win"><div class="tbar">${sprite('ghost', 14)}<span>HAUNT · ${r.public ? 'QUICK MATCH' : 'PRIVATE TABLE'}</span></div><div class="pad">
     <h2 style="margin:0 0 6px">${r.public ? 'Waiting for players' : 'Your table'}</h2>
-    <p class="meta">${r.public ? (seats.length >= 2 ? `Starting in <b id="hcd">${wait}</b>s or when the table is full.` : 'Looking for more players… you can also fill the table with bots.') : 'Invite friends, add bots, then start when ready (2–4 seats).'}</p>
+    <p class="meta">${r.public ? (seats.length >= 2 ? 'Starting game...' : 'Looking for more players… you can also fill the table with bots.') : 'Invite friends, add bots, then start when ready (2–4 seats).'}</p>
     <div class="seats">${[0, 1, 2, 3].map(i => { const p = seats[i]; if (!p) return '<div class="lseat empty sunken">empty seat</div>';
       return `<div class="lseat raised">${isBotId(p) ? botAv(p, 30) : `<span class="hav" data-av="${esc(p)}">${avatarHtml(profCache.get(p), true)}</span>`}<b>${esc(r.names[p] || 'Player')}</b>${p === r.host ? '<span class="badge">HOST</span>' : ''}${host && isBotId(p) ? `<button class="lnk red" data-rb="${esc(p)}">remove</button>` : ''}</div>`; }).join('')}</div>
     <div class="row hbtns">${host ? `<button class="b" id="hstart" ${seats.length >= 2 ? '' : 'disabled'}>▶ Start game</button>${seats.length < 4 ? '<button class="b s" id="haddbot">' + sprite('robot', 16) + ' Add bot</button>' : ''}` : '<span class="meta">The host will start the game.</span>'}<button class="b d" id="hlv">Leave</button></div>
@@ -3876,7 +3963,10 @@ function renderLobby() {
   el.querySelector('.seats').onclick = async e => { const b = e.target.closest('[data-rb]'); if (!b) return; const id = b.dataset.rb;
     try { await updateDoc(roomRef(G.rid), {seats: seats.filter(x => x !== id)}); } catch {} };
   if ($('#hcopy')) $('#hcopy').onclick = async () => { $('#hlink').select(); try { await navigator.clipboard.writeText(link); $('#hcopy').textContent = 'Copied!'; } catch {} };
-  if ($('#hfriends')) loadInviteFriends();
+  if ($('#hfriends')) {
+    if (friendsPanel?.dataset.room === G.rid) $('#hfriends').closest('section').replaceWith(friendsPanel);
+    else { $('#hfriends').closest('section').dataset.room = G.rid; loadInviteFriends(); }
+  }
 }
 async function loadInviteFriends() {
   const box = $('#hfriends'); if (!box) return;
@@ -3892,18 +3982,19 @@ async function loadInviteFriends() {
 }
 async function startOnline() {
   const r = G.room; if (!r || r.host !== user.uid || seatsOf(r).length < 2) return;
-  const seats = H.shuffle([...seatsOf(r)]), names = {}; seats.forEach(p => names[p] = r.names[p] || 'Player');
-  const bots = {}; seats.filter(isBotId).forEach(p => bots[p] = (r.bots && r.bots[p]) || 'normal');
-  const s = H.newGame(seats, names, bots);
   if (G.starting) return; G.starting = true;
-  try { await runTransaction(db, async tx => { const sn = await tx.get(roomRef(G.rid)); if (!sn.exists() || sn.data().status !== 'lobby') throw 'x';
-      tx.update(roomRef(G.rid), {status: 'playing', st: JSON.stringify(s), mv: 0, deadline: Date.now() + 30000}); }); }
+  const ref = roomRef(G.rid);
+  try { await runTransaction(db, async tx => {
+    const sn = await tx.get(ref), current = sn.data();
+    if (!current || current.status !== 'lobby' || seatsOf(current).length < 2) throw 'x';
+    tx.update(ref, gameStartFields(current));
+  }); }
   catch (e) { if (e !== 'x') toast('Could not start.'); }
   G.starting = false;
 }
 function maybeAutoStart() {
   const r = G.room; if (!r || r.host !== user.uid || r.status !== 'lobby' || !r.public) return;
-  const n = seatsOf(r).length; if (n >= 4 || (n >= 2 && Date.now() - (r.at || 0) > 30000)) startOnline();
+  if (seatsOf(r).length >= 2) startOnline();
 }
 async function onlineMove(p, mvOrFn, expectMoves) {
   if (G.busy || pendingCardMove) return; G.busy = true;
@@ -3938,7 +4029,7 @@ async function onlineMove(p, mvOrFn, expectMoves) {
 // every client keeps the table moving: bots, timeouts, auto-start
 function onlineTick() {
   const r = G.room; if (!r) return;
-  if (r.status === 'lobby') { maybeAutoStart(); const cd = $('#hcd'); if (cd) cd.textContent = Math.max(0, 30 - Math.floor((Date.now() - (r.at || Date.now())) / 1000)); return; }
+  if (r.status === 'lobby') { maybeAutoStart(); return; }
   const s = G.s; if (!s || s.winner || G.mode !== 'online') return;
   paintTimer();
   const p = H.cur(s), host = r.host === G.me, idle = Date.now() - G.lastAt;
