@@ -2259,13 +2259,14 @@ async function myProfileSection() {
   const p = await getProfile(user.uid, true);
   box.innerHTML = profileCard(p, user.displayName, {self: true, admin: isAdmin(), title: 'MY PROFILE', statsId: 'mystats', action: '<button class="b" id="ep">' + sprite('pencil', 16) + ' Edit profile</button>', pres: '<span class="pres on"><i></i>Online</span><span class="meta">Others see when you were last online.</span>'});
   if (!box.isConnected) return;
+  const stats = box.querySelector('#mystats');
   pageBg(box.closest('#profile'), p?.pbg);
   const fp = $('#fpanel'); if (!fp) return;
   fp.innerHTML = `
     <div class="search sunken" style="max-width:none;margin:6px 0"><svg viewBox="0 0 8 8" width="16" height="16" fill="#8798AA" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM1 4h4v1h-4zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1z"/></svg><input id="fsq" maxlength="30" placeholder="Find people by nickname…" aria-label="Find people by nickname" autocomplete="off" enterkeyhint="search"></div>
     <div id="fsr"></div><div id="freq"></div><div id="flist"><p class="meta">Loading…</p></div>`;
   (async () => { const [r, gs] = await Promise.all([countReports(user.uid), getDocs(collection(db, `users/${user.uid}/memberships`)).then(x => x.size).catch(() => '—')]);
-    const st = $('#mystats'); if (st) st.insertAdjacentHTML('afterbegin', statCell(r, 'Reports') + statCell(gs, 'Groups')); })();
+    if (stats.isConnected) stats.insertAdjacentHTML('afterbegin', statCell(r, 'Reports') + statCell(gs, 'Groups')); })();
   let fsT = 0, fsTok = 0;
   $('#fsq').oninput = () => { clearTimeout(fsT); fsT = setTimeout(async () => {
     const q = $('#fsq').value.trim().toLowerCase(), out = $('#fsr'), my = ++fsTok; if (!out) return;
@@ -2288,7 +2289,7 @@ async function myProfileSection() {
     if (rbox) rbox.onclick = async e => { const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
       try { if (a) { await acceptFriend(a.dataset.acc, a.dataset.n); sfx('success'); } if (d) await deleteDoc(doc(db, `requests/${user.uid}/in`, d.dataset.dec)); if (a || d) myProfileSection(); } catch { toast('Could not update friends.'); } };
     const fr = await getDocs(collection(db, `users/${user.uid}/friends`));
-    const st = $('#mystats'); if (st) st.insertAdjacentHTML('beforeend', statCell(fr.size, fr.size === 1 ? 'Friend' : 'Friends'));
+    if (stats.isConnected) stats.insertAdjacentHTML('beforeend', statCell(fr.size, fr.size === 1 ? 'Friend' : 'Friends'));
     const fl = $('#flist'); if (!fl) return;
     if (!fr.size) { fl.innerHTML = '<p class="meta">No friends yet. Search above or tap someone’s name and press “Add friend”.</p>'; return; }
     const profs = await Promise.all(fr.docs.slice(0, 60).map(d => getProfile(d.id)));
@@ -3168,7 +3169,7 @@ function csfx(k, v = 1, delay = 0) {
 }
 function cardSounds(prev, s) {
   if (!prev || prev === s) return;
-  if (s.last && JSON.stringify(s.last) !== JSON.stringify(prev.last)) { const n = s.last.n || 1; for (let i = 0; i < n; i++) csfx('place', 1, i * 0.085 + (G.selfFly ? 0 : 0.22)); }
+  if (s.last && JSON.stringify(s.last) !== JSON.stringify(prev.last)) { csfx('place', 1, s.last.n > 1 || G.selfFly ? 0 : 0.22); }
   let k = 0; s.order.forEach(p => { const d = (s.hands[p]?.length || 0) - (prev.hands[p]?.length || 0); for (let i = 0; i < Math.min(d, 4); i++) csfx('slide', p === G.me ? 1 : 0.7, 0.05 + (k++) * 0.09); });
   if ((s.done || []).length > (prev.done || []).length && !s.winner) csfx('clink', 1, 0.3);
 }
@@ -3491,7 +3492,7 @@ function renderTable() {
       <div class="mebtns"><button class="b s sm" id="hsort" title="Sort hand (S)">Sort: ${byVal ? 'value' : 'colour'}</button>${myTurn && s.drawn ? '<button class="b sm" id="hpass">Pass<span class="kbd"> (P)</span></button>' : ''}${myTurn && !s.drawn && !nPlayable ? '<button class="b sm" id="hdraw2">Draw<span class="kbd"> (D)</span></button>' : ''}${myTurn && !s.drawn && nPlayable ? '<span class="yt">YOUR TURN</span>' : ''}</div></div>
       <div class="hand" id="hhand">${sorted.map((c, i) => { const si = sel.indexOf(i), stk = sel.length && si < 0 && sameVal(c, sorted[sel[0]]);
         return cardHtml(c, (si >= 0 ? 'sel' : stk ? 'stackable' : myTurn && H.canPlay(s, c) && !sel.length && (!s.drawn || c === s.drawn) ? 'ok' : (myTurn ? 'no' : '')), `data-i="${i}"${si >= 0 ? ` data-n="${si + 1}"` : ''}`); }).join('')}</div>
-      ${sel.length ? `<div class="stackbar"><span class="meta"><b>${sel.length}</b> × ${esc(cardLabel(sorted[sel[0]]).replace(/^\S+ /, ''))} selected — tap more cards of the same value. The last card picks the colour.</span><button class="b" id="hplaysel">Play ${sel.length}<span class="kbd"> (Enter)</span></button><button class="b s" id="hcansel">Cancel</button></div>` : ''}</div>
+      <div id="stackActions"></div></div>
     </div></div>
     ${s.boo && s.boo.p === me && !s.winner ? `<button class="boobtn" id="hboo" aria-label="Shout BOO! (B)">BOO!<span class="boobar"><i style="animation-duration:${Math.max(0, s.boo.until - Date.now())}ms"></i></span></button>` : ''}
     ${s.winner ? goverHtml(s, me) : ''}
@@ -3515,8 +3516,7 @@ function renderTable() {
   if (G.mode === 'local' && s.moves === 0 && G.dealtFor !== dkey) { G.dealtFor = dkey; setTimeout(() => dealAnim(s), 80); }
   else { cardSounds(prev, s); animateChanges(prev, s, before); fwReact(prev, s); }
   if (myTurn && !G.wasMyTurn) G.myTurnAt = Date.now(); G.wasMyTurn = myTurn;
-  if ($('#hplaysel')) $('#hplaysel').onclick = playSelection;
-  if ($('#hcansel')) $('#hcansel').onclick = () => { G.sel = null; renderTable(); };
+  renderStackActions();
   $('#hdraw').onclick = () => doMove({a: 'draw'});
   if ($('#hdraw2')) $('#hdraw2').onclick = () => doMove({a: 'draw'});
   if ($('#hpass')) $('#hpass').onclick = () => doMove({a: 'pass'});
@@ -3535,7 +3535,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'd' && mine && !s.drawn) doMove({a: 'draw'});
   else if (k === 'p' && mine && s.drawn) doMove({a: 'pass'});
   else if (k === 'enter' && G.sel?.length) { e.preventDefault(); playSelection(); }
-  else if (k === 'escape' && G.sel?.length) { G.sel = null; renderTable(); }
+  else if (k === 'escape' && G.sel?.length) { G.sel = null; paintStackSelection(); }
   else if (k === 's') { G.sortBy = G.sortBy === 'value' ? 'colour' : 'value'; G.sel = null; renderTable(); }
 });
 // ---------- Flatwoods monster dealer: pixel art (40x54), emotions, speech ----------
@@ -3664,7 +3664,7 @@ function animateChanges(prev, s, before) {
     if (G.selfFly && s.last.p === me) G.selfFly = false;
     else { const from = s.last.p === me ? before.hhand : (before.seats[s.last.p] || now.seats[s.last.p]);
       const flight = fly(cardHtml(s.last.card, 'big'), from, now.hpile, {rot: -18 + Math.random() * 36});
-      if (G.mode === 'local') hideTopUntil(flight); }
+      if (G.mode === 'local' && !(s.last.n > 1)) hideTopUntil(flight); }
   }
   s.order.forEach((p, i) => {
     const gained = (s.hands[p]?.length || 0) - (prev.hands[p]?.length || 0);
@@ -3719,13 +3719,36 @@ function bindHandDrag() {
 }
 function shake(b) { if (reduceMotion()) return; b.animate([{transform: 'translateX(0)'}, {transform: 'translateX(-5px)'}, {transform: 'translateX(5px)'}, {transform: 'translateX(-3px)'}, {transform: 'translateX(0)'}], {duration: 240}); csfx('tap'); }
 const sameVal = (a, b) => !!a && !!b && a[1] === b[1] && (a[0] === 'w') === (b[0] === 'w');
+function renderStackActions() {
+  const box = $('#stackActions'), sel = G.sel || [], sorted = G.sorted;
+  box.innerHTML = sel.length ? `<div class="stackbar"><span class="meta"><b>${sel.length}</b> × ${esc(cardLabel(sorted[sel[0]]).replace(/^\S+ /, ''))} selected — tap more cards of the same value. The last card picks the colour.</span><button class="b" id="hplaysel">Play ${sel.length}<span class="kbd"> (Enter)</span></button><button class="b s" id="hcansel">Cancel</button></div>` : '';
+  if (!sel.length) return;
+  $('#hplaysel').onclick = () => playSelection();
+  $('#hcansel').onclick = () => { G.sel = null; paintStackSelection(); };
+}
+function paintStackSelection() {
+  const sel = G.sel || [], sorted = G.sorted;
+  for (const card of $('#hhand').querySelectorAll('[data-i]')) {
+    const i = Number(card.dataset.i), rank = sel.indexOf(i);
+    const stackable = rank < 0 && sel.length > 0 && sameVal(sorted[i], sorted[sel[0]]);
+    const playable = !sel.length && H.canPlay(G.s, sorted[i]);
+    card.classList.toggle('sel', rank >= 0);
+    card.classList.toggle('stackable', stackable);
+    card.classList.toggle('ok', playable);
+    card.classList.toggle('no', rank < 0 && !stackable && !playable);
+    if (rank >= 0) card.dataset.n = rank + 1; else delete card.dataset.n;
+  }
+  const banner = $('#games .turnban');
+  if (banner) banner.textContent = sel.length ? `Stack of ${sel.length} ready — drag it onto the pile or press Play` : ((G.s.done || []).length ? `Your turn — you're fighting for ${H.ord(G.s.done.length + 1)} place` : 'Your turn — play a glowing card, stack twins, or draw');
+  renderStackActions();
+}
 function toggleSel(i) {
   const sorted = G.sorted || [], c = sorted[i]; let sel = G.sel ? [...G.sel] : [];
   if (sel.includes(i)) sel = sel.filter(x => x !== i);
   else if (!sel.length || sameVal(c, sorted[sel[0]])) sel.push(i); else { shake($(`#hhand [data-i="${i}"]`)); return; }
   G.sel = sel.length ? sel : null; csfx('pick');
   if (sel.length >= 2 && Math.random() < 0.5) setFw(fwPick(['excited', 'happy']), fwPick(['Ooh, a stack?', 'Combo incoming…', 'Do it!']), 1500);
-  renderTable();
+  paintStackSelection();
 }
 function playSelection(flown) {
   const sorted = G.sorted || [], cards = (G.sel || []).map(i => sorted[i]).filter(Boolean); if (!cards.length) return;
