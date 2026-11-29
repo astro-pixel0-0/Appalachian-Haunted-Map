@@ -1,1 +1,16 @@
-{"hosting":{"public":".","ignore":["firebase.json","*.rules","README.md"]},"firestore":{"rules":"firestore.rules"}}
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "*.rules",
+      "README.md",
+      "appalachia-web2.zip"
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

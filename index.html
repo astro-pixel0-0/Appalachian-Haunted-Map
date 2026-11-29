@@ -6,9 +6,7 @@
 <link rel="manifest" href="manifest.json"><link rel="icon" href="favicon.ico?v=3" sizes="any"><link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=3"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <meta name="theme-color" content="#10141A"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Pixelify+Sans:wght@500;700&family=Silkscreen:wght@400;700&family=VT323&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
 <style>
 /* Haunted Y2K / Retro Paranormal OS */
 :root{--mid:#10141A;--gra:#232A33;--gra2:#2c3540;--ste:#8798AA;--fro:#AAB8C5;--sag:#84977A;--blo:#974048;--ink:#E4EAF0;--mut:#8798AA;--red:#e0838b;--acc:#84977A;--card:#232A33;--bg:#10141A;
@@ -17,11 +15,11 @@
 button{font:inherit;cursor:pointer}a{color:var(--fro)}
 /* pixel Mothman cursor */
 :root{--cur:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACaUlEQVR4XtVWO0hcURC9hlSKJqJgQCF9qpS29lpJwC4Wip1WEjCkEhNCKq2UpNAuKFaxT7vlYmUlCAoKSjRL0m44d/c8zhvnvn3PiLKnue9zZ87MmbmfEEIIvf2DTYwPiYwTD582d5sYywRSNKesvXI+RdY/9r+HD1+2ogCrywtRjb+NXz1WERgOPB/C56b9X/RPVSYPOIEYAPBt43MYGX1ZGEibNAtCA0Rgv6+vbgVOVZT44uwkcgE9mPB6fCK+4AeAn1PTM1QkjpqxZJvBkqeI6R+o136GKLMGURQIgvDICQaBOTZjJSY5/GUlUFAeKMJawSH7ozY6FqePn53Gke+vrq9iMphLO5XbwxP3axsIBA4YCLMqAslpx2RScEvggf0xt/gurK+tuHOW3n+MzWzl9oD6owSlA9De+NO4cZ329T8rRd6xBxTMXMtyfHToBqAl0/lFcJtQSenUk3X4xVi4PG81ohLqcra+LHJNqI2jK0EbidmTHCOhytjAPXWAnAJKpMvHW0rI3FOASnn23orIKYDO9GpHQ1t7BuGpoGT6rBxA4T5AWCOCCtg+AFI2bg9gPXJd0hCjOuEztlvA6wH+s3bqU7lyPeAdv+3JevTyJMz1AIOxJ2K91rK19wTlunXmAzDocB9IwjuSi3y6AXhAUNt7B9mvxfm3uWkbX3ey99k3k66iHkoHwCzopH0zysD6A556Kbg7YQp0nLr7VSEmSi3DFJC1Zn4XVFKAZXDuf8nLaif8lwL3gUcPoHIJvKt56kpeBt2nAK/lZsfr3iasvBPqdowtF7DfqmxIlQKw27G3M1YhB/4Bg9fYOYxUGX4AAAAASUVORK5CYII=) 1 1,auto;--cur-hot:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACgUlEQVR4XtVXPUsdQRQdJVhEXqJEUIlgEX+AYKFt+liJYGcQxFQ2YikhWIiIjZViiqQLCalib6uFIDam0AeCgQiGPH0kZV44457l7n13ZndVFA/IvN35OOeee2d2dM4597jS2UB7l0g58WNp/XMDbREhsTFF50vOR4j629dPbmFlwxuwOD/j3fhb/92iHcHEJx3P8Lqh+2N90mXygBPwAoD3a8uu+3l/VEhCmoqQAiHssvarSThdkcRnP048F9CCAYMjL/0DOgB0jo5N0BHfyohFtCk0eYiY6wP7O9vO2yxFxIRABMauDg37ce+Oj3z79sWAb+f2dtMxOmJJTHKsl6ZAgvbAEeYKC6I+QP6m7d+VgGQSn93QMER4cs6TdltoNd8mgBAsQCGMKgaScx6DCSEqgLZRCAq1NjHleg+r/o/gM/owhlHnkQNmDYTAIv1TvzCHtFeeNuU6BBRgsAYkSCrTUv1+YK4rUybHx2AWoSTlokyHRFdPnzv/eZp5p8frtTQyNSALR+4EmUtGT3K0hHRGC7HcATIOSCK5faythMgtB+iUNd8qyowDKAwrd5yoc08RlguSTP6WHEDuNgT0JIIO6DqIzTFrANuB24JkaCUxf+PMB6waYJ+eJ9eUXJkasD6/yWD56eWXMFMDFKO/iPs7V3P1PUFyNX3zAUzIuQ8EYX2SY2uaAixA1IcvW2nX7PRkZtja5sf0+fX4K9NRC4UFMAouktyMUjD/gOVeCOZJGAIXDt39yhAThbZhCIhaRn4dlHKAaTDuf8HLah5u5MBt4N4FlE6BdTUPXcmL4OE5wP8J1In3cIuw9Ekoj2McuYB+V+ZAKiVAH8fWyViGHPgPfIbgaxsn4a4AAAAASUVORK5CYII=) 1 1,pointer}
-html,body,.leaflet-container,.leaflet-grab,.leaflet-dragging .leaflet-grab,.leaflet-dragging .leaflet-grab .leaflet-interactive{cursor:var(--cur)}
+html,body,.ol-viewport,.leaflet-grab,.leaflet-dragging .leaflet-grab,.leaflet-dragging .leaflet-grab .leaflet-interactive{cursor:var(--cur)}
 button,a,select,label.ck,.chip,.qi,.item[data-id],u,.leaflet-interactive,.leaflet-marker-icon,.marker-cluster,.leaflet-control-layers-toggle{cursor:var(--cur-hot)}
 input,textarea{cursor:text}button:disabled{cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px dashed var(--fro);outline-offset:2px}
-.raised,button.b,.chip,#rail button,.seg button,.leaflet-bar a,.item{border:1px solid var(--lo);box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 #3a4552,inset -2px -2px 0 #171c23}
+.raised,button.b,.chip,#rail button,.seg button,#map .ol-zoom button,.item{border:1px solid var(--lo);box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 #3a4552,inset -2px -2px 0 #171c23}
 .sunken,input,select,textarea{border:1px solid #3a4552;box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 #3a4552}
 .win{border:1px solid var(--lo);box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),0 0 0 1px var(--gra2)}
 .tbar{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;background:var(--gra2);font-family:var(--px);font-size:13px;letter-spacing:1px;color:var(--fro);min-height:30px}
@@ -77,9 +75,9 @@ main{flex:1;position:relative;min-width:0;min-height:0}
 .marker-cluster div{background:var(--gra)!important;border:2px solid var(--fro);border-radius:0!important;color:var(--ink);font-family:var(--vt);font-size:20px;line-height:26px!important}
 .marker-cluster span{line-height:26px}
 /* leaflet chrome */
-.leaflet-container{font:inherit;background:#151b1a}
+.ol-viewport{font:inherit;background:#151b1a}
 .leaflet-bar{border:0!important;box-shadow:none!important;display:flex;flex-direction:column;gap:4px}
-.leaflet-bar a,.leaflet-bar a:hover{width:36px!important;height:36px!important;line-height:34px!important;border-radius:0!important;background:var(--gra);color:var(--ink);font-family:var(--vt);font-size:24px}
+#map .ol-zoom button,#map .ol-zoom button:hover{width:36px!important;height:36px!important;line-height:34px!important;border-radius:0!important;background:var(--gra);color:var(--ink);font-family:var(--vt);font-size:24px}
 .leaflet-control-layers{border-radius:0!important;background:var(--gra)!important;color:var(--ink);border:1px solid var(--lo)!important;box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo)!important}
 .leaflet-control-layers-toggle{filter:invert(.85)}
 .leaflet-control-attribution{background:rgba(16,20,26,.8)!important;color:var(--mut)!important;font-size:10px}.leaflet-control-attribution a{color:var(--fro)!important}
@@ -768,7 +766,7 @@ html,body{overscroll-behavior:none}
   /* no double-tap or pinch zoom of the interface (the map keeps its own pinch-zoom) */
   html,body{touch-action:pan-x pan-y}
   button,a,.chip,.b,label,#rail button{touch-action:manipulation}
-  .leaflet-container{touch-action:none}
+  .ol-viewport{touch-action:none}
 }
 
 /* ---------- sheets: header with close button ---------- */
@@ -804,7 +802,7 @@ html,body{overscroll-behavior:none}
 :root{--line:#3a4552;--ease:cubic-bezier(.2,.7,.2,1)}
 
 /* ---------- 1. states: one behaviour for every control ---------- */
-button.b,.chip,#rail button,.seg button,.gcard,.trow,.item[data-id],.fcard,.cbtn,.cpbtn,.lnk,.qi,.leaflet-bar a,.shx,.tbar .x,.filechip,.cpopt,#catBtn,a.prof,.discord,.macts u,#snd,.search,input,select,textarea,.frames .fr,.bgt{
+button.b,.chip,#rail button,.seg button,.gcard,.trow,.item[data-id],.fcard,.cbtn,.cpbtn,.lnk,.qi,#map .ol-zoom button,.shx,.tbar .x,.filechip,.cpopt,#catBtn,a.prof,.discord,.macts u,#snd,.search,input,select,textarea,.frames .fr,.bgt{
   transition:background-color .12s var(--ease),color .12s var(--ease),border-color .12s var(--ease),filter .12s var(--ease),opacity .12s var(--ease),outline-color .12s var(--ease)}
 @media (hover:hover){
   button.b:hover{filter:brightness(1.1)}
@@ -813,7 +811,7 @@ button.b,.chip,#rail button,.seg button,.gcard,.trow,.item[data-id],.fcard,.cbtn
   .chip:hover,#rail button:hover,.seg button:hover,#snd:hover,.fcard:hover,#catBtn:hover{background:var(--gra2);color:var(--ink)}
   .chip.on:hover,#rail button.on:hover,.seg button.on:hover{background:var(--mid)}
   #rail #fab:hover{background:#a94a53;color:#fff}
-  .leaflet-bar a:hover{background:var(--gra2)!important}
+  #map .ol-zoom button:hover{background:var(--gra2)!important}
   .shx:hover,.tbar .x:hover{background:var(--mid);color:#fff}
   .cpbtn:hover{background:var(--gra2)}.cpbtn#cpx:hover{background:var(--blo)}
   .discord:hover{filter:brightness(1.08)}
@@ -822,7 +820,7 @@ button.b,.chip,#rail button,.seg button,.gcard,.trow,.item[data-id],.fcard,.cbtn
   .macts u:hover{background:var(--blo)}
 }
 input:focus,select:focus,textarea:focus,.search:focus-within{border-color:var(--ste)}
-button.b:active,.chip:active,#rail button:active,.seg button:active,.gcard:active,.trow:active,.fcard:active,.leaflet-bar a:active,.shx:active,.tbar .x:active,.cbtn:active,.cpbtn:active,.mtools button:active,#snd:active{
+button.b:active,.chip:active,#rail button:active,.seg button:active,.gcard:active,.trow:active,.fcard:active,#map .ol-zoom button:active,.shx:active,.tbar .x:active,.cbtn:active,.cpbtn:active,.mtools button:active,#snd:active{
   transform:translateY(1px);box-shadow:inset 1px 1px 0 var(--lo),inset -1px -1px 0 var(--hi)}
 button.b:active{filter:brightness(.94)}
 button:disabled,button.b:disabled{opacity:.5;filter:none;transform:none}
@@ -893,7 +891,7 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 
 /* ---------- 6. phones: floating things never sit on each other ---------- */
 @media (max-width:760px){
-  .leaflet-control-zoom{display:none}                                   /* pinch to zoom; frees the corner for the place-picker bar */
+  .ol-zoom{display:none}                                   /* pinch to zoom; frees the corner for the place-picker bar */
   #chatpop.min{left:10px;right:auto}                                    /* minimised chat: bottom-left, map buttons: bottom-right */
   #livewin{inset:calc(58px + env(safe-area-inset-top)) 72px auto 8px}   /* stream window opens under the header and leaves the map-button column free */
   .itoast{left:10px;right:10px;width:auto;bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -937,13 +935,13 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 .fr-comet{background:conic-gradient(from var(--fra),#232A33 0 70%,#8798AA 88%,#ffffff 100%);animation:frSpin 2.6s linear infinite}
 .fr-frostbite{background:linear-gradient(135deg,#6fa8c0,#e8f8ff,#9fd0e0,#e8f8ff,#6fa8c0) 0 0/300% 100%;animation:frSlide 4.5s linear infinite}
 
-/* saloon atmosphere: dust in the lamplight and a faint candle flicker */
-.gtable.saloon::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:6;mix-blend-mode:screen;opacity:.55;
-  background:var(--dust) 0 0/192px 192px,radial-gradient(ellipse 34% 40% at 33% 30%,rgba(255,170,80,.10),transparent 70%),radial-gradient(ellipse 34% 40% at 69% 30%,rgba(255,170,80,.10),transparent 70%);
-  animation:salDust 26s steps(104) infinite,salFlick 3.1s steps(1) infinite}
-@keyframes salDust{to{background-position:96px -192px,0 0,0 0}}
-@keyframes salFlick{0%,100%{opacity:.55}13%{opacity:.48}27%{opacity:.6}41%{opacity:.5}58%{opacity:.57}72%{opacity:.46}86%{opacity:.58}}
-@media (prefers-reduced-motion:reduce){.gtable.saloon::after{animation:none}}
+#map .ol-control button,.basemap-picker,.map-popup{background:var(--gra);color:var(--ink);font:inherit;border:1px solid var(--lo)}
+#map .ol-control button{width:34px;height:34px}
+.basemap-picker{position:absolute;right:8px;top:8px;z-index:2;padding:6px}
+.map-popup{padding:10px;max-width:250px}.map-popup>button:first-child{float:right}
+#map .ol-attribution{font-size:10px}
+@media(max-width:760px){#map .ol-zoom{display:none}}
+body:has(#games.on) #fx{display:none}
 </style></head>
 <body><div id="boot" aria-hidden="true"><div class="bt-scan"></div><div class="bt-box">
   <div class="bt-logo"><svg viewBox="0 0 12 12" width="48" height="48" shape-rendering="crispEdges" fill="#AAB8C5"><path d="M4 1h4v1h-4zM3 2h6v1h-6zM2 3h8v1h-8zM2 4h2v1h-2zM5 4h2v1h-2zM8 4h2v1h-2zM2 5h2v1h-2zM5 5h2v1h-2zM8 5h2v1h-2zM2 6h8v1h-8zM2 7h8v1h-8zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h1v1h-1zM4 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1z"/></svg>
@@ -1054,9 +1052,9 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="posterize" color-interpolation-filters="sRGB"><feComponentTransfer>
  <feFuncR type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/><feFuncG type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/><feFuncB type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
 </feComponentTransfer></filter></svg>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
 <script type="module">
+import {atlas, basemap} from "./map.js";
 import * as cfg from './config.js';
 const firebaseConfig = cfg.firebaseConfig;
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -1291,7 +1289,7 @@ new MutationObserver(ms => { for (const m of ms) { const t = m.target.nodeType =
   // trail: "moth dust" falling from the wings of the cursor (mouse only)
   let lastMove = 0;
   addEventListener('pointermove', e => {
-    if (reduce.matches || e.pointerType !== 'mouse' ) return;
+    if (document.querySelector('#games.on') || reduce.matches || e.pointerType !== 'mouse' ) return;
     const now = performance.now(); if (now - lastMove < 28) return; lastMove = now;
     const n = Math.random() < 0.5 ? 1 : 2;
     for (let i = 0; i < n; i++) add({x: e.clientX + rnd(3, 28), y: e.clientY + rnd(6, 16), vx: rnd(-0.3, 0.3), vy: rnd(0.1, 0.6), lift: rnd(0.004, 0.012),
@@ -1299,7 +1297,7 @@ new MutationObserver(ms => { for (const m of ms) { const t = m.target.nodeType =
   }, {passive: true});
   // click / tap: ectoplasm burst + a tiny rising ghost
   addEventListener('pointerdown', e => {
-    if (reduce.matches) return;
+    if (document.querySelector('#games.on') || reduce.matches) return;
     const ox = e.pointerType === 'mouse' ? e.clientX + 2 : e.clientX, oy = e.pointerType === 'mouse' ? e.clientY + 2 : e.clientY;
     for (let i = 0; i < 16; i++) {
       const ang = rnd(0, Math.PI * 2), sp = rnd(1, 3.2);
@@ -1333,7 +1331,7 @@ document.querySelectorAll('#rail button[data-v]').forEach(b => b.onclick = () =>
 });
 
 // ---------- map ----------
-const MAP_AREA = L.latLngBounds([[29.6, -92.5], [45.5, -71]]);
+const MAP_AREA = atlas.latLngBounds([[29.6, -92.5], [45.5, -71]]);
 // outline of the 13 states the Appalachians run through (NY, PA, OH, MD, WV, VA, KY, TN, NC, SC, GA, AL, MS), [lat, lon]; NJ, DE and DC are left out
 const APP_POLY = [[41.70, -84.81], [41.73, -83.45], [41.45, -82.6], [41.50, -81.7], [41.90, -80.52], [42.27, -79.76], [42.50, -79.3], [42.90, -78.9], [43.27, -79.06],
   [43.40, -78.0], [43.30, -77.0], [43.60, -76.2], [44.00, -76.3], [44.30, -75.9], [45.00, -74.75], [45.01, -73.34], [43.60, -73.3], [42.75, -73.28], [42.05, -73.5],
@@ -1346,7 +1344,7 @@ const APP_POLY = [[41.70, -84.81], [41.73, -83.45], [41.45, -82.6], [41.50, -81.
 const inAppalachia = (lat, lon) => { let inside = false; for (let i = 0, j = APP_POLY.length - 1; i < APP_POLY.length; j = i++) { const [yi, xi] = APP_POLY[i], [yj, xj] = APP_POLY[j];
   if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside; } return inside; };
 const canPlaceAt = (lat, lon) => worldOpen || inAppalachia(lat, lon);
-const map = L.map('map', {minZoom: 5, maxBounds: MAP_AREA, maxBoundsViscosity: .8, worldCopyJump: true}).setView([37.5, -80.5], 7);
+const map = atlas.map('map', {minZoom: 5, maxBounds: MAP_AREA, maxBoundsViscosity: .8, worldCopyJump: true}).setView([37.5, -80.5], 7);
 // the whole world is open only for the admin; everyone else stays inside the Appalachia area
 let worldOpen = false;
 function mapAccessSync() {
@@ -1355,32 +1353,21 @@ function mapAccessSync() {
   if (open) { map.setMaxBounds(null); map.setMinZoom(2); }
   else { map.setMinZoom(5); map.setMaxBounds(MAP_AREA); if (!MAP_AREA.contains(map.getCenter())) map.setView([37.5, -80.5], 7); }
 }
-const usgs = (n, z) => L.tileLayer(`https://basemap.nationalmap.gov/arcgis/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`, {maxZoom: z, attribution: 'USGS The National Map'});
-const topo = usgs('USGSTopo', 16);
-const pxLayer = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', {maxZoom: 17, maxNativeZoom: 16, tileSize: 512, zoomOffset: -1, className: 'tl-px', attribution: 'USGS The National Map'});
-const baseLayers = {'Topo & trails': topo, 'Satellite': usgs('USGSImageryTopo', 16), 'Streets': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap contributors'})};
-const layersCtl = L.control.layers(baseLayers);
-let detailLayer = topo;
-map.on('baselayerchange', e => { if (Object.values(baseLayers).includes(e.layer)) detailLayer = e.layer; });
-// pixel-color versions of every base map: 2x chunky pixels + reduced color levels, all original colors kept
-const pxc = (url, z, attribution) => L.tileLayer(url, {maxZoom: z + 1, maxNativeZoom: z, tileSize: 512, zoomOffset: -1, className: 'tl-pxc', attribution});
-const pxcLayers = {
-  'Satellite': pxc('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}', 16, 'USGS The National Map'),
-  'Topo & trails': pxc('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', 16, 'USGS The National Map'),
-  'Streets': pxc('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 18, '© OpenStreetMap contributors'),
-};
-const pxcCtl = L.control.layers(pxcLayers);
-let pxcLayer = pxcLayers['Satellite'];
-map.on('baselayerchange', e => { if (Object.values(pxcLayers).includes(e.layer)) pxcLayer = e.layer; });
+const layerChoice = document.createElement('select');
+layerChoice.className = 'basemap-picker raised';
+layerChoice.setAttribute('aria-label', 'Base map');
+for (const name of ['Terrain','Satellite','Streets']) layerChoice.add(new Option(name,name));
+map.target.append(layerChoice);
+const choices = {dt:'Terrain', pxc:'Satellite'};
 const MODES = {px: '#stPx', pxc: '#stPc', dt: '#stDt'};
 const setMode = mode => {
   if (!MODES[mode]) mode = 'px';
   try { localStorage.setItem('mapStyle', mode); } catch {}
   Object.entries(MODES).forEach(([k, id]) => { $(id).classList.toggle('on', k === mode); $(id).setAttribute('aria-pressed', k === mode); });
-  [pxLayer, detailLayer, pxcLayer].forEach(l => map.removeLayer(l)); layersCtl.remove(); pxcCtl.remove();
-  if (mode === 'px') pxLayer.addTo(map);
-  else if (mode === 'pxc') { pxcLayer.addTo(map); pxcCtl.addTo(map); }
-  else { detailLayer.addTo(map); layersCtl.addTo(map); }
+  layerChoice.hidden = mode === 'px';
+  layerChoice.value = choices[mode] || 'Terrain';
+  basemap(map, mode, layerChoice.value);
+  layerChoice.onchange = () => { choices[mode] = layerChoice.value; basemap(map,mode,layerChoice.value); };
   const sb = document.getElementById('styBtn'); if (sb) sb.innerHTML = sprite(mode === 'px' ? 'ghost' : mode === 'pxc' ? 'eye' : 'pin', 24) + '<span>' + ({px: 'Pixel', pxc: 'Color', dt: 'Detail'})[mode] + '</span>';
 };
 (() => { const mt = document.querySelector('.mtools'); if (!mt) return; const b = document.createElement('button'); b.id = 'styBtn'; b.className = 'mob-only'; b.title = 'Map style';
@@ -1395,9 +1382,9 @@ $('#stPx').onclick = () => setMode('px'); $('#stPc').onclick = () => setMode('px
 let startMode = 'px'; try { startMode = localStorage.getItem('mapStyle') || 'px'; } catch {}
 setMode(startMode);
 $('#tico').innerHTML = sprite('ghost', 16);
-L.control.locate = null;
-const cluster = L.markerClusterGroup({maxClusterRadius: 45}).addTo(map);
-const areaLine = L.polygon(APP_POLY, {color: '#ff2a2a', weight: 3, opacity: 0.95, dashArray: '8 6', fill: false, interactive: false});
+
+const cluster = atlas.markerClusterGroup({maxClusterRadius: 45}).addTo(map);
+const areaLine = atlas.polygon(APP_POLY, {color: '#ff2a2a', weight: 3, opacity: 0.95, dashArray: '8 6', fill: false, interactive: false});
 let areaOn = true; try { areaOn = localStorage.getItem('areaLine') !== '0'; } catch {}
 const areaSync = () => { if (areaOn) areaLine.addTo(map); else map.removeLayer(areaLine); const b = $('#areaBtn'); if (b) { b.classList.toggle('on', areaOn); b.setAttribute('aria-pressed', areaOn); } };
 $('#areaBtn').onclick = () => { areaOn = !areaOn; try { localStorage.setItem('areaLine', areaOn ? '1' : '0'); } catch {} areaSync(); };
@@ -1411,7 +1398,7 @@ $('#chips').onclick = e => { const c = e.target.closest('.chip'); if (!c) return
 function render() {
   cluster.clearLayers();
   data.filter(s => !filter || (filter === 'abandoned' ? isAb(s.category) : s.category === filter)).forEach(s => {
-    L.marker([s.lat, s.lon], {icon: L.divIcon({className: '', html: `<div class="mk${s.id === selId ? ' sel' : ''}${s.priv ? ' priv' : ''}"${s.priv ? ' title="Private property"' : ''}>${catIco(s.category, 32)}</div>`, iconSize: [40, 40]}), title: s.title})
+    atlas.marker([s.lat, s.lon], {icon: atlas.divIcon({className: '', html: `<div class="mk${s.id === selId ? ' sel' : ''}${s.priv ? ' priv' : ''}"${s.priv ? ' title="Private property"' : ''}>${catIco(s.category, 32)}</div>`, iconSize: [40, 40]}), title: s.title})
       .on('click', () => showSighting(s)).addTo(cluster);
   });
   $('#cnt').textContent = data.length;
@@ -1513,8 +1500,8 @@ map.on('contextmenu', e => { if (canPost()) addSheet(e.latlng); });
     const box = document.createElement('div');
     box.innerHTML = `<b>${esc(title)}</b><br><span style="font-size:12px;color:#8798AA;font-family:VT323,monospace;font-size:16px">${ll[0].toFixed(5)}, ${ll[1].toFixed(5)}</span><br>`;
     const btn = document.createElement('button'); btn.textContent = '＋ Report here';
-    btn.onclick = () => { if (canPost()) addSheet(L.latLng(ll)); }; box.appendChild(btn);
-    pin = L.marker(ll, {icon: L.divIcon({className: '', html: `<div class="mk find">${sprite('mark', 28)}</div>`, iconSize: [40, 40]})}).addTo(map).bindPopup(box).openPopup();
+    btn.onclick = () => { if (canPost()) addSheet(atlas.latLng(ll)); }; box.appendChild(btn);
+    pin = atlas.marker(ll, {icon: atlas.divIcon({className: '', html: `<div class="mk find">${sprite('mark', 28)}</div>`, iconSize: [40, 40]})}).addTo(map).bindPopup(box).openPopup();
   };
   const doSearch = async () => {
     const text = q.value.trim(); if (text.length < 2) { hide(); return; }
@@ -1658,7 +1645,7 @@ async function showSighting(s) {
   $('#dir').onclick = () => window.open(`https://www.google.com/maps/dir/?api=1&destination=${(+s.lat).toFixed(6)},${(+s.lon).toFixed(6)}`, '_blank', 'noopener');
   if (isAdmin()) getDoc(doc(db, 'exact', s.id)).then(e => { if (!e.exists() || !$('#exa')) return; const v = e.data();
     $('#exa').innerHTML = `<p class="meta" style="color:#ff6a6a">${sprite('shield', 14)} ADMIN · exact spot: <u style="cursor:pointer" id="exgo">${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}</u></p>`;
-    $('#exgo').onclick = () => { admLog('sighting', v.owner, s.authorName, s.id); map.setView([v.lat, v.lng], 16); L.circleMarker([v.lat, v.lng], {radius: 7, color: '#ff2a2a'}).addTo(map).bindTooltip('exact spot (admin)').openTooltip(); }; }).catch(() => {});
+    $('#exgo').onclick = () => { admLog('sighting', v.owner, s.authorName, s.id); map.setView([v.lat, v.lng], 16); atlas.circleMarker([v.lat, v.lng], {radius: 7, color: '#ff2a2a'}).addTo(map).bindTooltip('exact spot (admin)').openTooltip(); }; }).catch(() => {});
   if (mine) $('#del').onclick = async () => { deleteDoc(doc(db, 'exact', s.id)).catch(() => {}); await deleteDoc(doc(db, 'sightings', s.id)); if (s.hasPhoto) deleteDoc(doc(db, 'photos', s.id)).catch(() => {}); forgetSighting(s.id); closePanel(); loadSightings(); };
   else { $('#rep').onclick = () => { closePanel(); report('sighting', s.id); loadSightings(); }; $('#blk').onclick = () => { block(s.authorID); closePanel(); loadSightings(); }; }
   getWx(+s.lat, +s.lon).then(w => { const o = $('#owx'); if (o && selId === s.id) o.textContent = w ? `${w.t}°F · ${w.d}` : '—'; });
@@ -1709,7 +1696,7 @@ function privacyDoc() { infoModal(sprite('lock', 16) + ' PRIVACY POLICY', `<p cl
    <li><b>The site administrator</b> (not moderators) can see account emails, reports, ban history and the exact locations described above, and uses them only for safety and moderation. Every time the administrator opens someone's exact location it is recorded in a log that can't be edited from the site.</li>
    <li><b>Law enforcement:</b> we may share relevant information — account details, posts, messages and location data — with police or other authorities when the law requires it, or when we believe in good faith that it is needed to report a crime or to protect someone from serious harm. Content that sexually exploits children is always reported to the National Center for Missing &amp; Exploited Children (NCMEC).</li>
    <li><b>Live video</b> travels directly between devices (WebRTC) and is not recorded by us. As with any video call, people in the stream may be able to see your IP address.</li>
-   <li><b>Services that make the site work:</b> Google Firebase (accounts and database; data is stored on Google's servers), GitHub Pages (hosting), map tiles from USGS The National Map and OpenStreetMap, place search by OpenStreetMap Nominatim, weather by Open-Meteo (the report's coordinates are sent), Google STUN servers (to connect streams), cdnjs and Google Fonts (code and fonts), and Web3Forms if you send feedback. These services receive your IP address and technical request data as part of normal web traffic, under their own privacy policies.</li></ul>
+   <li><b>Services that make the site work:</b> Google Firebase (accounts and database; data is stored on Google's servers), GitHub Pages (hosting), map tiles from OpenTopoMap, Esri and OpenStreetMap, place search by OpenStreetMap Nominatim, weather by Open-Meteo (the report's coordinates are sent), Google STUN servers (to connect streams), cdnjs and Google Fonts (code and fonts), and Web3Forms if you send feedback. These services receive your IP address and technical request data as part of normal web traffic, under their own privacy policies.</li></ul>
   <h4>How long we keep it</h4><p>We keep your data while your account exists. Shared live locations are removed after 24 hours, exact stream locations when the stream ends. When you delete your account your profile disappears immediately and you have 48 hours to restore it; after that the deletion is final and your remaining data is removed. If anything is left over, email us and we'll remove it.</p>
   <h4>Your choices and rights</h4><p>You can see and edit your profile, change who sees your details, delete your own posts, turn location off and delete your account at any time. You can also ask us for a copy of your data or for its deletion by email. We don't sell or “share” personal information for advertising, so there's nothing to opt out of. We don't respond to “Do Not Track” signals because we don't track you.</p>
   <h4>Children</h4><p>The site is not for children under 13. We don't knowingly collect data from them; if we learn that a user is under 13, we delete the account and its data. Parents can contact us at the address below.</p>
@@ -2612,7 +2599,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const locShare = () => lsGet('locShare', '0') === '1', locFuzz = () => lsGet('locFuzz', '1') === '1';
 // approximate position for friends: the centre of a ~1 km grid cell (stable, so it can't be averaged out)
 const fuzzLL = ll => [Math.floor(ll[0] / 0.01) * 0.01 + 0.005, Math.floor(ll[1] / 0.01) * 0.01 + 0.005];
-const locIcon = L.divIcon({className: '', html: '<div class="medot"><i></i></div>', iconSize: [22, 22]});
+const locIcon = atlas.divIcon({className: '', html: '<div class="medot"><i></i></div>', iconSize: [22, 22]});
 function locConsent() { try { return localStorage.getItem('locConsent') === '1'; } catch { return false; } }
 function locSetBtn() { const b = $('#locBtn'); if (b) { b.classList.toggle('on', !!locWatch); b.setAttribute('aria-pressed', !!locWatch); } }
 function locStart() {
@@ -2620,7 +2607,7 @@ function locStart() {
   locCentered = false;
   locWatch = navigator.geolocation.watchPosition(p => {
     const ll = [p.coords.latitude, p.coords.longitude], acc = Math.min(p.coords.accuracy || 50, 5000);
-    if (!locMk) { locMk = L.marker(ll, {icon: locIcon, zIndexOffset: 1000, title: 'You are here'}).addTo(map); locCirc = L.circle(ll, {radius: acc, color: '#5f86ad', weight: 1, fillOpacity: 0.12, interactive: false}).addTo(map); }
+    if (!locMk) { locMk = atlas.marker(ll, {icon: locIcon, zIndexOffset: 1000, title: 'You are here'}).addTo(map); locCirc = atlas.circle(ll, {radius: acc, color: '#5f86ad', weight: 1, fillOpacity: 0.12, interactive: false}).addTo(map); }
     else { locMk.setLatLng(ll); locCirc.setLatLng(ll).setRadius(acc); }
     if (!locCentered) { locCentered = true; map.setView(ll, Math.max(map.getZoom(), 12)); }
     locSave(ll, acc);
@@ -2662,7 +2649,7 @@ function locToggle() {
 function locRestore() { let on = false; try { on = localStorage.getItem('locOn') === '1'; } catch {} if (on && locConsent() && locWatch === null) locStart(); }
 
 // ---------- friends who share their location with me ----------
-const friendLayer = L.layerGroup().addTo(map);
+const friendLayer = atlas.layerGroup().addTo(map);
 let flUnsub = null;
 function friendLocWatch() {
   if (flUnsub) { flUnsub(); flUnsub = null; } friendLayer.clearLayers();
@@ -2672,14 +2659,14 @@ function friendLocWatch() {
     snap.forEach(d => { const v = d.data(), t = v.t?.toDate ? v.t.toDate().getTime() : Date.now();
       if (blocked.has(d.id) || typeof v.lat !== 'number' || Date.now() - t > 6 * 3600000) return;
       const tip = `<b>${esc(v.name || 'Friend')}</b><br><small>${v.fuzz ? 'approximate area · ' : ''}updated ${seenAgo(t)}</small>`;
-      if (v.fuzz) L.circle([v.lat, v.lng], {radius: 800, color: '#7fc8a9', weight: 1, dashArray: '4 4', fillOpacity: .08, interactive: false}).addTo(friendLayer);
-      L.marker([v.lat, v.lng], {icon: L.divIcon({className: '', html: `<div class="frdot${v.fuzz ? ' fz' : ''}">${sprite('ghost', 14)}<span>${esc((v.name || '').slice(0, 14))}</span></div>`, iconSize: [24, 24], iconAnchor: [12, 12]}), zIndexOffset: 900})
+      if (v.fuzz) atlas.circle([v.lat, v.lng], {radius: 800, color: '#7fc8a9', weight: 1, dashArray: '4 4', fillOpacity: .08, interactive: false}).addTo(friendLayer);
+      atlas.marker([v.lat, v.lng], {icon: atlas.divIcon({className: '', html: `<div class="frdot${v.fuzz ? ' fz' : ''}">${sprite('ghost', 14)}<span>${esc((v.name || '').slice(0, 14))}</span></div>`, iconSize: [24, 24], iconAnchor: [12, 12]}), zIndexOffset: 900})
         .bindTooltip(tip).on('click', () => openProfile(d.id)).addTo(friendLayer); });
   }, () => {});
 }
 
 // ---------- admin: everyone's shared locations (can be hidden when there are too many) ----------
-const admLayer = L.markerClusterGroup({maxClusterRadius: 40, iconCreateFunction: c => L.divIcon({className: '', html: `<div class="ulclus">${c.getChildCount()}</div>`, iconSize: [34, 34]})});
+const admLayer = atlas.markerClusterGroup({maxClusterRadius: 40, iconCreateFunction: c => atlas.divIcon({className: '', html: `<div class="ulclus">${c.getChildCount()}</div>`, iconSize: [34, 34]})});
 let admUnsub = null, admCount = 0;
 function admLocOn() { try { return localStorage.getItem('admLoc') !== '0'; } catch { return true; } }
 function admLocSync() {
@@ -2695,7 +2682,7 @@ function admLocSync() {
       snap.forEach(d => { const v = d.data(); if (typeof v.lat !== 'number') return;
         const t = v.t?.toDate ? v.t.toDate().getTime() : Date.now(), old = Date.now() - t > 3600000;
         if (Date.now() - t > 24 * 3600000) { deleteDoc(d.ref).catch(() => {}); return; } admCount++;
-        L.marker([v.lat, v.lng], {icon: L.divIcon({className: '', html: `<div class="ulmk${old ? ' old' : ''}" title="${esc(v.name || 'User')}">${esc((v.name || '?').slice(0, 1).toUpperCase())}</div>`, iconSize: [26, 26]}), title: v.name})
+        atlas.marker([v.lat, v.lng], {icon: atlas.divIcon({className: '', html: `<div class="ulmk${old ? ' old' : ''}" title="${esc(v.name || 'User')}">${esc((v.name || '?').slice(0, 1).toUpperCase())}</div>`, iconSize: [26, 26]}), title: v.name})
           .bindPopup(`<b>${esc(v.name || 'User')}</b><br><span class="meta">updated ${seenAgo(t)} · ±${v.acc || '?'} m</span><br><button class="b" style="margin-top:6px" data-prof="${esc(d.id)}">Open profile</button>`)
           .addTo(admLayer); });
       const bb = $('#admLocBtn'); if (bb && admLocOn()) bb.innerHTML = `${sprite('people', 16)} Users <b>${admCount}</b>`;
@@ -2713,7 +2700,7 @@ const LIVE_MAX = 8, LIVE_TTL = 120000;
 // TEMPORARY TEST MODE: live streams can be started anywhere in the world. Set to false before launch (and restore the bounds in firestore.rules).
 const LIVE_TEST = false;
 const liveOkAt = (a, b) => LIVE_TEST || canPlaceAt(a, b);
-const liveLayer = L.layerGroup().addTo(map);
+const liveLayer = atlas.layerGroup().addTo(map);
 let liveUnsub = null;
 function liveWatch() {
   if (liveUnsub || !user || !user.emailVerified) return;
@@ -2725,11 +2712,11 @@ function liveRender() {
     liveLayer.clearLayers();
     snap.forEach(d => { const s = d.data(), hb = s.hb?.toDate ? s.hb.toDate().getTime() : Date.now(); if (Date.now() - hb > LIVE_TTL) return;
       if (blocked.has(s.owner) || (s.aud === 'friends' && s.owner !== user.uid && !myFriends.has(s.owner) && !isAdmin())) return;
-      L.marker([s.lat, s.lng], {icon: L.divIcon({className: '', html: `<div class="livemk"><span>LIVE</span></div>`, iconSize: [46, 22]}), zIndexOffset: 900, title: s.title})
+      atlas.marker([s.lat, s.lng], {icon: atlas.divIcon({className: '', html: `<div class="livemk"><span>LIVE</span></div>`, iconSize: [46, 22]}), zIndexOffset: 900, title: s.title})
         .bindTooltip(`${esc(s.title)} — ${esc(s.name)}<br><small>approximate area${s.aud === 'friends' ? ' · friends only' : ''}</small>`).on('click', () => liveOpen(d.id)).addTo(liveLayer);
       if (isAdmin()) getDoc(doc(db, 'exact', d.id)).then(e => { if (!e.exists()) return; const v = e.data();
-        if (Array.isArray(v.path) && v.path.length > 1) L.polyline(v.path.map(p => [p.lat, p.lng]), {color: '#ff2a2a', weight: 4, opacity: .85}).addTo(liveLayer);
-        L.circleMarker([v.lat, v.lng], {radius: 6, color: '#ff2a2a', weight: 2, fillOpacity: .6}).bindTooltip(`${sprite('shield', 12)} exact spot (admin) — ${esc(s.name)}`).addTo(liveLayer); }).catch(() => {}); });
+        if (Array.isArray(v.path) && v.path.length > 1) atlas.polyline(v.path.map(p => [p.lat, p.lng]), {color: '#ff2a2a', weight: 4, opacity: .85}).addTo(liveLayer);
+        atlas.circleMarker([v.lat, v.lng], {radius: 6, color: '#ff2a2a', weight: 2, fillOpacity: .6}).bindTooltip(`${sprite('shield', 12)} exact spot (admin) — ${esc(s.name)}`).addTo(liveLayer); }).catch(() => {}); });
 }
 setInterval(() => { if (liveSnap && !document.hidden) liveRender(); }, 30000);
 function liveUnwatch() { if (liveUnsub) { liveUnsub(); liveUnsub = null; } liveSnap = null; liveLayer.clearLayers(); }
@@ -3160,7 +3147,8 @@ function cardSounds(prev, s) {
 const G = {mode: null, s: null, me: null, rid: null, room: null, unsub: null, tick: null, botT: null, lastMv: -1, lastAt: 0, lastTurnMine: false};
 const gEl = () => $('#games');
 const isBotId = p => String(p).startsWith('bot:');
-const stopOnline = () => { if (G.unsub) { G.unsub(); G.unsub = null; } clearInterval(G.tick); G.tick = null; };
+const tableAvatars = new Map();
+const stopOnline = () => { tableAvatars.clear(); if (G.unsub) { G.unsub(); G.unsub = null; } clearInterval(G.tick); G.tick = null; };
 const resetGame = () => { stopOnline(); clearTimeout(G.botT); Object.assign(G, {mode: null, s: null, rid: null, room: null, lastMv: -1}); };
 
 function gamesHome() {
@@ -3358,7 +3346,6 @@ function saloonBg() {
     g.globalCompositeOperation = 'source-over';
   }));
 }
-function dustTex() { return SAL.dust || (SAL.dust = salCanvas(64, 64, (g, R, rnd) => { for (let k = 0; k < 9; k++) { const x = rnd() * 64, y = rnd() * 64; R(x, y, 1, 1, rnd() < .4 ? 'rgba(255,214,150,.9)' : 'rgba(255,200,140,.45)'); } })); }
 function woodTex() { return SAL.wood || (SAL.wood = salCanvas(64, 32, (g, R, rnd) => { R(0, 0, 64, 32, '#5a3820'); for (let y = 0; y < 32; y++) { if (rnd() < 0.5) R(0, y, 64, 1, rnd() < 0.5 ? '#633f24' : '#51321c'); } for (let k = 0; k < 40; k++) R(rnd() * 64, rnd() * 32, 4 + rnd() * 14, 1, rnd() < 0.5 ? '#3f2614' : '#714a2a'); for (let k = 0; k < 3; k++) { const x = rnd() * 60, y = rnd() * 30; R(x, y, 4, 2, '#3a2312'); R(x + 1, y, 2, 1, '#2a180e'); } })); }
 function feltTex() { return SAL.felt || (SAL.felt = salCanvas(48, 48, (g, R, rnd) => { R(0, 0, 48, 48, '#2a4a33'); for (let k = 0; k < 420; k++) R(rnd() * 48, rnd() * 48, 1, 1, ['#2f523a', '#264430', '#2c4d36', '#23402c'][rnd() * 4 | 0]); })); }
 
@@ -3385,7 +3372,7 @@ function oppHtml(p, s, extra, rx) {
   const sd = figSeed(p), dl = -(sd % 3000) / 1000, pl = (s.done || []).indexOf(p);
   return `<div class="opp${isCur ? ' cur' : ''}${out ? ' out' : ''}${pl >= 0 ? ' fin' : ''} ${rx?.c || ''}" data-seat="${esc(p)}" style="--dl:${dl}s">
     <div class="plate"><b>${esc(s.names[p] || 'Player')}</b><span>${pl >= 0 ? `<em class="place p${pl + 1}">${H.ord(pl + 1)} place</em>` : `${out ? 'left' : isCur ? 'playing' : isNext ? 'next up' : 'waiting'}${n === 1 && !out ? (booP ? ' · <em class="boo">BOO?</em>' : ' · last card') : ''} · <i>${n}</i>`}</span>${extra}</div>
-    <div class="figwrap">${say ? `<span class="pbub${isCur && !rx ? ' think' : ''}">${esc(say)}</span>` : ''}${PPL.figSvg(sd, out ? 0 : n)}${!isBotId(p) ? `<span class="hav mini" data-av="${esc(p)}">${avatarHtml(profCache.get(p), true)}</span>` : ''}</div></div>`;
+    <div class="figwrap">${say ? `<span class="pbub${isCur && !rx ? ' think' : ''}">${esc(say)}</span>` : ''}${PPL.figSvg(sd, out ? 0 : n)}${!isBotId(p) ? `<span class="hav mini" data-av="${esc(p)}"></span>` : ''}</div></div>`;
 }
 let lastWide = null;
 addEventListener('resize', () => { const w = innerWidth >= 1000; if (lastWide !== null && w !== lastWide && G.s && gEl()?.classList.contains('on')) { G.prevS = G.s; renderTable(); } lastWide = w; });
@@ -3457,7 +3444,10 @@ function renderTable() {
   const nPlayable = myTurn ? hand.filter(c => H.canPlay(s, c)).length : 0;
   const rx = seatReactions(prev, s), wide = innerWidth >= 1000; lastWide = wide;
   const sideO = wide && others.length === 3 ? [others[2]] : [], topO = others.filter(p => !sideO.includes(p));
-  el.innerHTML = `<div class="gtable saloon win" style="--sal:url(${saloonBg()});--dust:url(${dustTex()});--wood:url(${woodTex()});--felt:url(${feltTex()})"><div class="tbar">${sprite('ghost', 14)}<span>HAUNT · ${G.mode === 'local' ? `saloon table · ${esc(G.lvl)}` : 'online saloon'}</span><button class="lnk" id="hhelp" style="margin-left:auto;color:#fff">Rules</button><button class="lnk" id="hleave" style="color:#fff;margin-left:12px">Leave table</button></div>
+  if (!el.style.getPropertyValue("--sal")) {
+    for (const [name,texture] of Object.entries({sal:saloonBg,wood:woodTex,felt:feltTex})) el.style.setProperty("--"+name,"url("+texture()+")");
+  }
+  el.innerHTML = `<div class="gtable saloon win"><div class="tbar">${sprite('ghost', 14)}<span>HAUNT · ${G.mode === 'local' ? `saloon table · ${esc(G.lvl)}` : 'online saloon'}</span><button class="lnk" id="hhelp" style="margin-left:auto;color:#fff">Rules</button><button class="lnk" id="hleave" style="color:#fff;margin-left:12px">Leave table</button></div>
     <div class="gbody"><div class="scene"><aside class="dealer" aria-label="Dealer"><div class="dname">DEALER <span>· Flatwoods Monster</span></div><div class="fwhover"><div class="fwart a-${FW_ANIM[G.fw?.emo] || 'bob'}" id="fwart">${fwInner(G.fw?.emo || 'idle')}</div></div><div class="fwshadow"></div><div class="fwsay${G.fw?.say ? ' show' : ''}" id="fwsay" aria-live="polite">${esc(G.fw?.say || '')}</div></aside><div class="opps top">${topO.map(p => oppHtml(p, s, H.cur(s) === p ? timer : '', rx[p])).join('')}</div>${sideO.length ? `<div class="opps side">${sideO.map(p => oppHtml(p, s, H.cur(s) === p ? timer : '', rx[p])).join('')}</div>` : ''}
     <div class="board"><div class="felt">
       ${banner ? `<div class="turnban${myTurn ? ' me' : ''}" role="status">${banner}</div>` : ''}
@@ -3480,7 +3470,17 @@ function renderTable() {
   if (myTurn && !G.lastTurnMine && s.moves > 0) csfx('turn', 1, 0.35);
   if (s.winner && !G.overPlayed) { G.overPlayed = true; csfx(s.winner === me ? 'win' : 'lose'); }
   G.lastTurnMine = myTurn;
-  s.order.filter(p => !isBotId(p) && p !== 'me').forEach(async p => { if (profCache.has(p)) return; const pr = await getProfile(p); document.querySelectorAll(`.hav[data-av="${CSS.escape(p)}"]`).forEach(n => n.innerHTML = avatarHtml(pr, true)); });
+  for (const seat of el.querySelectorAll('.hav[data-av]')) {
+    const uid = seat.dataset.av;
+    let avatar = tableAvatars.get(uid);
+    if (!avatar) {
+      avatar = document.createElement('span');
+      tableAvatars.set(uid, avatar);
+      if (profCache.has(uid)) avatar.innerHTML = avatarHtml(profCache.get(uid), true);
+      else getProfile(uid).then(profile => { avatar.innerHTML = avatarHtml(profile, true); });
+    }
+    seat.replaceChildren(avatar);
+  }
   fitHand(); bindHandDrag();
   if ($('#hboo')) $('#hboo').onclick = pressBoo;
   if (s.moves === 0 && G.dealtFor !== dkey) { G.dealtFor = dkey; setTimeout(() => dealAnim(s), 80); }
@@ -3789,7 +3789,8 @@ function openRoom(id) {
   history.replaceState(null, '', location.pathname);
   G.unsub = onSnapshot(roomRef(id), sn => {
     if (!sn.exists()) { resetGame(); if (gEl().classList.contains('on')) { toast('The table was closed.'); gamesHome(); } return; }
-    const r = sn.data(); G.room = r;
+    const r = sn.data(), previous = G.room; G.room = r;
+    if (G.mode === "online" && previous?.st === r.st && previous.status === r.status) { paintTimer(); return; }
     if (r.status === 'lobby') { G.mode = 'lobby'; G.s = null; renderLobby(); maybeAutoStart(); return; }
     let s; try { s = JSON.parse(r.st); } catch { return; }
     if (s.moves !== G.lastMv) { G.lastMv = s.moves; G.lastAt = Date.now(); }
@@ -3848,13 +3849,16 @@ function maybeAutoStart() {
 }
 async function onlineMove(p, mvOrFn, expectMoves) {
   if (G.busy) return; G.busy = true;
+  const ref = roomRef(G.rid);
   try {
     await runTransaction(db, async tx => {
-      const sn = await tx.get(roomRef(G.rid)); if (!sn.exists()) throw 'gone';
+      const sn = await tx.get(ref); if (!sn.exists()) throw 'gone';
       const r = sn.data(), s = JSON.parse(r.st);
       if (expectMoves !== undefined && s.moves !== expectMoves) throw 'stale';
       const ns = typeof mvOrFn === 'function' ? mvOrFn(s) : H.apply(s, p, mvOrFn);
-      tx.update(roomRef(G.rid), {st: JSON.stringify(ns), mv: ns.moves, deadline: Date.now() + 30000, status: ns.winner ? 'done' : 'playing'});
+      const state = JSON.stringify(ns);
+      if (state === r.st) return;
+      tx.update(ref, {st: state, mv: ns.moves, deadline: Date.now() + 30000, status: ns.winner ? 'done' : 'playing'});
     });
   } catch (e) { if (e !== 'stale' && p === G.me) { csfx('tap'); G.selfFly = false; renderTable(); } }
   G.busy = false;
@@ -4300,15 +4304,15 @@ function admLog(kind, target, name, ref = '') {
 }
 function admShow(lat, lng, label) {
   showView('mapv'); setTimeout(() => { map.invalidateSize(); map.setView([lat, lng], 16);
-    L.circleMarker([lat, lng], {radius: 8, color: '#ff2a2a', weight: 3, fillOpacity: .5}).addTo(map).bindTooltip(label).openTooltip(); }, 80);
+    atlas.circleMarker([lat, lng], {radius: 8, color: '#ff2a2a', weight: 3, fillOpacity: .5}).addTo(map).bindTooltip(label).openTooltip(); }, 80);
 }
 function admShowRoute(pts, name) {
   showView('mapv'); setTimeout(() => { map.invalidateSize(); const ll = pts.map(p => [p.lat, p.lng]);
-    const g = L.layerGroup().addTo(map);
-    if (ll.length > 1) { L.polyline(ll, {color: '#10141A', weight: 8, opacity: .55}).addTo(g); L.polyline(ll, {color: '#ff2a2a', weight: 4}).addTo(g); }
-    L.circleMarker(ll[0], {radius: 7, color: '#fff', weight: 2, fillColor: '#ff2a2a', fillOpacity: 1}).bindTooltip('start').addTo(g);
-    L.circleMarker(ll[ll.length - 1], {radius: 9, color: '#ff2a2a', weight: 3, fillOpacity: .4}).bindTooltip(`${sprite('shield', 12)} ${esc(name || '')} — last position${pts[pts.length - 1].t ? ', ' + seenAgo(pts[pts.length - 1].t) : ''}`).addTo(g).openTooltip();
-    if (ll.length > 1) map.fitBounds(L.latLngBounds(ll).pad(0.3)); else map.setView(ll[0], 16);
+    const g = atlas.layerGroup().addTo(map);
+    if (ll.length > 1) { atlas.polyline(ll, {color: '#10141A', weight: 8, opacity: .55}).addTo(g); atlas.polyline(ll, {color: '#ff2a2a', weight: 4}).addTo(g); }
+    atlas.circleMarker(ll[0], {radius: 7, color: '#fff', weight: 2, fillColor: '#ff2a2a', fillOpacity: 1}).bindTooltip('start').addTo(g);
+    atlas.circleMarker(ll[ll.length - 1], {radius: 9, color: '#ff2a2a', weight: 3, fillOpacity: .4}).bindTooltip(`${sprite('shield', 12)} ${esc(name || '')} — last position${pts[pts.length - 1].t ? ', ' + seenAgo(pts[pts.length - 1].t) : ''}`).addTo(g).openTooltip();
+    if (ll.length > 1) map.fitBounds(atlas.latLngBounds(ll).pad(0.3)); else map.setView(ll[0], 16);
     setTimeout(() => map.removeLayer(g), 10 * 60000); }, 80);
 }
 let admLocTab = 'me';
