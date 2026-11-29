@@ -935,9 +935,28 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 .fr-comet{background:conic-gradient(from var(--fra),#232A33 0 70%,#8798AA 88%,#ffffff 100%);animation:frSpin 2.6s linear infinite}
 .fr-frostbite{background:linear-gradient(135deg,#6fa8c0,#e8f8ff,#9fd0e0,#e8f8ff,#6fa8c0) 0 0/300% 100%;animation:frSlide 4.5s linear infinite}
 
-#map .ol-control button,.basemap-picker,.map-popup{background:var(--gra);color:var(--ink);font:inherit;border:1px solid var(--lo)}
+#map .ol-control button,.map-popup{background:var(--gra);color:var(--ink);font:inherit;border:1px solid var(--lo)}
 #map .ol-control button{width:34px;height:34px}
-.basemap-picker{position:absolute;right:8px;top:8px;z-index:2;width:auto;max-width:calc(100% - 64px);margin:0;padding:6px}
+.basemap-picker{position:absolute;top:8px;right:8px;z-index:2;max-width:calc(100% - 64px);text-transform:uppercase;font:700 14px/1.1 var(--px);letter-spacing:.04em;color:var(--ink)}
+.basemap-picker button{display:flex;align-items:center;gap:8px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;border-radius:0;-webkit-tap-highlight-color:transparent}
+.basemap-trigger,.basemap-panel{border:1px solid var(--ste);background:var(--gra);box-shadow:inset 0 0 0 1px var(--lo),2px 2px 0 var(--lo)}
+.basemap-trigger{justify-content:flex-start;min-height:34px;min-width:132px;padding:0 9px}
+.basemap-trigger:hover,.basemap-trigger[aria-expanded=true]{background:var(--gra2)}
+.basemap-picker button:focus-visible{outline:1px solid var(--sag);outline-offset:-3px}
+.basemap-picker .spr{display:block;flex:none;margin:0}
+.basemap-caret{width:6px;height:6px;margin:-3px 1px 0 auto;border:solid var(--sag);border-width:0 1px 1px 0;transform:rotate(45deg)}
+.basemap-trigger[aria-expanded=true] .basemap-caret{margin-top:3px;transform:rotate(225deg)}
+.basemap-panel{position:absolute;top:calc(100% + 4px);right:0;width:182px;max-width:calc(100vw - 64px);padding:5px;background:var(--mid)}
+.basemap-panel:not([hidden]){animation:basemap-open .16s steps(5,end) both}
+.basemap-heading{padding:7px 6px 8px;margin:0 0 4px;border-bottom:1px solid var(--line);color:var(--fro);font:12px/1.2 var(--px);white-space:nowrap}
+.basemap-option{width:100%;min-height:36px;padding:0 6px;border:1px solid transparent;background:transparent;text-align:left}
+.basemap-option:hover,.basemap-option:focus-visible{background:var(--gra2)}
+.basemap-option[aria-checked=true]{background:color-mix(in srgb,var(--sag) 24%,var(--gra));border-left-color:var(--sag)}
+.basemap-number{font:11px/1 monospace;color:var(--fro)}
+.basemap-check{visibility:hidden;margin-left:auto;color:var(--sag)}
+.basemap-option[aria-checked=true] .basemap-check{visibility:visible}
+@keyframes basemap-open{from{clip-path:inset(0 0 100% 0);opacity:.55}to{clip-path:inset(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.basemap-panel:not([hidden]){animation:none}}
 .map-popup{padding:10px;max-width:250px}.map-popup>button:first-child{float:right}
 #map .ol-attribution{font-size:10px}
 @media(max-width:760px){#map .ol-zoom{display:none}}
@@ -1090,6 +1109,21 @@ document.addEventListener('click', e => {
 // ---------- pixel sprites (12x12) ----------
 const SPR_C = {O:'#10141A',F:'#E4EAF0',S:'#8798AA',B:'#C0505B',G:'#84977A',K:'#232A33',Y:'#d9c27a',U:'#6f9fd8',R:'#e0434f'};
 const SPR = {
+  mapTerrain:[
+    '............','............','....F.......','...FSF......',
+    '...FSF..S...','..SFFSSSGS..','..SGGSSGGS..','.SGGGGGGGGS.',
+    '.SGGGGGGGGS.','SSSSSSSSSSSS','............','............',
+  ],
+  mapSatellite:[
+    '............','.......SS...','......SKKS..','..GG...SS...',
+    '.GSSG.FF....','..GG.FSSF...','....FSSF.GG.','.....FF.GSSG',
+    '..S......GG.','..SS........','....SS......','............',
+  ],
+  mapStreets:[
+    '............','.SSS...SSS..','.SKSSSSSKSS.','.SKKSKKSKKS.',
+    '.SGKSGKSKKS.','.SGGGGGGGGS.','.SKKSKKSGKS.','.SKKSKKSGKS.',
+    '.SSKSKKSSSS.','..SSSSSS....','............','............',
+  ],
   moon:['....OOOO....','..OOYYYYO...','.OYYYYYOO...','.OYYYYO.....','OYYYYO......','OYYYYO......','OYYYYO......','OYYYYYO.....','.OYYYYYOOO..','.OOYYYYYYYO.','..OOYYYYOO..','....OOOO....'],
   pin:['....OOOO....','..OOBBBBOO..','.OBBBBBBBBO.','.OBBBOOBBBO.','OBBBOFFOBBBO','OBBBOFFOBBBO','.OBBBOOBBBO.','.OBBBBBBBBO.','..OBBBBBBO..','...OBBBBO...','....OBBO....','.....OO.....'],
   hosp:['.OOOOOOOOOO.','.OSSSSSSSSO.','.OSSSBBSSSO.','.OSSSBBSSSO.','.OSBBBBBBSO.','.OSBBBBBBSO.','.OSSSBBSSSO.','.OSSSBBSSSO.','.OSKKSSKKSO.','.OSKKSSKKSO.','.OSSSOOSSSO.','.OOOOOOOOOO.'],
@@ -1353,21 +1387,92 @@ function mapAccessSync() {
   if (open) { map.setMaxBounds(null); map.setMinZoom(2); }
   else { map.setMinZoom(5); map.setMaxBounds(MAP_AREA); if (!MAP_AREA.contains(map.getCenter())) map.setView([37.5, -80.5], 7); }
 }
-const layerChoice = document.createElement('select');
-layerChoice.className = 'basemap-picker raised';
-layerChoice.setAttribute('aria-label', 'Base map');
-for (const name of ['Terrain','Satellite','Streets']) layerChoice.add(new Option(name,name));
+const layerSources = [
+  ['Terrain', 'mapTerrain'],
+  ['Satellite', 'mapSatellite'],
+  ['Streets', 'mapStreets'],
+];
+const layerChoice = document.createElement('div');
+layerChoice.className = 'basemap-picker';
+layerChoice.innerHTML = `
+  <button type="button" class="basemap-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="basemap-menu"></button>
+  <div class="basemap-panel" hidden>
+    <div class="basemap-heading" id="basemap-heading">Select Map Source</div>
+    <div id="basemap-menu" role="menu" aria-labelledby="basemap-heading">
+      ${layerSources.map(([name, icon], i) => `
+        <button type="button" class="basemap-option" role="menuitemradio" aria-checked="false" tabindex="-1">
+          <span class="basemap-number" aria-hidden="true">0${i + 1}</span>
+          ${sprite(icon, 12)}<span>${name}</span><span class="basemap-check" aria-hidden="true">✓</span>
+        </button>`).join('')}
+    </div>
+  </div>`;
 map.target.append(layerChoice);
 const choices = {dt:'Terrain', pxc:'Satellite'};
+const layerTrigger = layerChoice.querySelector('.basemap-trigger');
+const layerPanel = layerChoice.querySelector('.basemap-panel');
+const layerOptions = [...layerChoice.querySelectorAll('.basemap-option')];
+let mapMode = 'px', selectedLayer = 0;
+
+function showLayerMenu(open) {
+  layerPanel.hidden = !open;
+  layerTrigger.setAttribute('aria-expanded', String(open));
+}
+function displayLayerSource(name) {
+  selectedLayer = layerSources.findIndex(([source]) => source === name);
+  const [, icon] = layerSources[selectedLayer];
+  layerTrigger.innerHTML = `${sprite(icon, 12)}<span>${name}</span><span class="basemap-caret" aria-hidden="true"></span>`;
+  layerTrigger.setAttribute('aria-label', `Select map source: ${name}`);
+  layerOptions.forEach((option, i) => option.setAttribute('aria-checked', String(i === selectedLayer)));
+}
+layerOptions.forEach((option, i) => {
+  option.onclick = () => {
+    if (i !== selectedLayer) {
+      const [name] = layerSources[i];
+      choices[mapMode] = name;
+      displayLayerSource(name);
+      basemap(map, mapMode, name);
+    }
+    showLayerMenu(false);
+    layerTrigger.focus({preventScroll:true});
+  };
+});
+layerTrigger.onclick = () => {
+  const open = layerPanel.hidden;
+  showLayerMenu(open);
+  if (open) layerOptions[selectedLayer].focus({preventScroll:true});
+};
+layerChoice.onkeydown = e => {
+  if (e.key === 'Escape' || e.key === 'Tab') {
+    if (layerPanel.hidden) return;
+    if (e.key === 'Escape') e.preventDefault();
+    layerTrigger.focus({preventScroll:true});
+    showLayerMenu(false);
+    return;
+  }
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const i = layerOptions.indexOf(document.activeElement), count = layerOptions.length;
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? count - 1 :
+    i < 0 ? selectedLayer : (i + (e.key === 'ArrowDown' ? 1 : count - 1)) % count;
+  showLayerMenu(true);
+  layerOptions[next].focus({preventScroll:true});
+};
+layerChoice.addEventListener('focusout', e => {
+  if (!layerChoice.contains(e.relatedTarget)) showLayerMenu(false);
+});
+layerChoice.oncontextmenu = e => e.stopPropagation();
+document.addEventListener('pointerdown', e => { if (!layerChoice.contains(e.target)) showLayerMenu(false); });
 const MODES = {px: '#stPx', pxc: '#stPc', dt: '#stDt'};
 const setMode = mode => {
   if (!MODES[mode]) mode = 'px';
+  mapMode = mode;
   try { localStorage.setItem('mapStyle', mode); } catch {}
   Object.entries(MODES).forEach(([k, id]) => { $(id).classList.toggle('on', k === mode); $(id).setAttribute('aria-pressed', k === mode); });
+  showLayerMenu(false);
   layerChoice.hidden = mode === 'px';
-  layerChoice.value = choices[mode] || 'Terrain';
-  basemap(map, mode, layerChoice.value);
-  layerChoice.onchange = () => { choices[mode] = layerChoice.value; basemap(map,mode,layerChoice.value); };
+  const name = choices[mode] || 'Terrain';
+  displayLayerSource(name);
+  basemap(map, mode, name);
   const sb = document.getElementById('styBtn'); if (sb) sb.innerHTML = sprite(mode === 'px' ? 'ghost' : mode === 'pxc' ? 'eye' : 'pin', 24) + '<span>' + ({px: 'Pixel', pxc: 'Color', dt: 'Detail'})[mode] + '</span>';
 };
 (() => { const mt = document.querySelector('.mtools'); if (!mt) return; const b = document.createElement('button'); b.id = 'styBtn'; b.className = 'mob-only'; b.title = 'Map style';
