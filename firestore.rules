@@ -30,8 +30,9 @@ service cloud.firestore {
       allow delete: if owner() || isAdmin();
       match /posts/{pid} {
         allow read: if member();
-        allow create: if verified() && mine() && request.resource.data.text.size() <= 2000;
-        allow delete: if owner() || isAdmin();
+        allow create: if verified() && mine() && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+        // the thread's author may also clear replies when deleting their thread
+        allow delete: if owner() || isAdmin() || (request.auth != null && get(/databases/$(db)/documents/threads/$(id)).data.authorID == request.auth.uid);
       }
     }
     match /groups/{gid} {
@@ -198,7 +199,10 @@ service cloud.firestore {
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
     }
     match /reports/{id} {
-      allow create: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['kind', 'targetID', 'reporter', 'createdAt'])
+        && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
+        && request.resource.data.targetID is string && request.resource.data.targetID.size() <= 200
+        && request.resource.data.reporter is string && request.resource.data.reporter.size() <= 100;
       allow read, delete: if isAdmin();
     }
   }

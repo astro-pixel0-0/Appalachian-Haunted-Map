@@ -164,6 +164,11 @@ input[type=checkbox]{width:auto;margin:0 8px 0 0}label.ck{display:flex;align-ite
 .pbody2{white-space:pre-wrap;line-height:1.6;margin:10px 0 6px;overflow-wrap:anywhere}
 .acts{display:flex;gap:14px}
 .lnk{background:none;border:0;padding:4px 0;color:var(--mut);font-size:12px;text-decoration:underline dotted}.lnk:hover{color:var(--ink)}.lnk.red{color:var(--red)}
+.trow{border-left:4px solid var(--tc,transparent)}.trow:hover .tmain b{text-decoration:underline}.tmain b .badge{vertical-align:middle;margin-left:4px}
+.post.op{border-top:3px solid var(--tc,transparent)}
+.pq{display:block;margin:6px 0;padding:4px 10px;border-left:3px solid var(--mut);color:var(--mut);font-size:13px;background:rgba(0,0,0,.18);overflow-wrap:anywhere}
+.fmore{width:auto;align-self:center;display:inline-block}
+.acts .lnk{min-height:28px}
 .empty.win{background:var(--gra);padding:28px}
 #pl{margin-bottom:12px}
 #groups>.pwrap{max-width:1000px}.sech{font-family:var(--px);font-weight:500;letter-spacing:1px;font-size:14px;color:var(--fro);margin:18px 0 8px}
@@ -2617,98 +2622,145 @@ const ftag = k => FTAGS.find(([x]) => x === k) || FTAGS[0];
 const tagChip = k => { const [, label, col] = ftag(k); return `<span class="tagc" style="--tc:${col}">${esc(label)}</span>`; };
 const ago = ts => { const d = ts?.toDate ? ts.toDate() : null; if (!d) return 'just now'; const s0 = (Date.now() - d) / 1000;
   return s0 < 60 ? 'just now' : s0 < 3600 ? `${Math.floor(s0 / 60)}m ago` : s0 < 86400 ? `${Math.floor(s0 / 3600)}h ago` : s0 < 604800 ? `${Math.floor(s0 / 86400)}d ago` : d.toLocaleDateString(); };
-let threads = [], fState = {tag: '', q: '', sort: 'new'};
-const replyCounts = new Map();
+const FPAGE = 20;
+let threads = [], fState = {tag: '', q: '', sort: 'new'}, fShown = FPAGE, fTok = 0;
+const replyCounts = new Map(), countPending = new Set(), drafts = new Map();
+// "> quoted line" renders as a quote block; everything else stays plain escaped text
+const fBody = s => { let out = ''; for (const l of esc(s).split('\n')) out += l.startsWith('&gt; ') ? `<span class="pq">${l.slice(5)}</span>` : l + '\n'; return out.replace(/\n$/, ''); };
+const askYes = (title, text, yes) => new Promise(res => {
+  sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><button class="b" id="cy">${esc(yes)}</button><button class="b s" id="cn">Cancel</button>`);
+  $('#cy').onclick = () => { closeSheet(); res(true); }; $('#cn').onclick = () => { closeSheet(); res(false); }; });
+// fetch missing reply counts in small batches; a stale token stops the work when the user leaves the list
+async function loadCounts(tok, ids) {
+  const todo = ids.filter(id => !replyCounts.has(id) && !countPending.has(id));
+  for (let i = 0; i < todo.length; i += 20) {
+    const part = todo.slice(i, i + 20); part.forEach(id => countPending.add(id));
+    await Promise.all(part.map(async id => { try { const c = await getCountFromServer(collection(db, `threads/${id}/posts`)); replyCounts.set(id, c.data().count); } catch {} finally { countPending.delete(id); } }));
+    if (tok !== fTok) return false;
+    part.forEach(id => { const b = document.querySelector(`[data-rc="${CSS.escape(id)}"]`); if (b && replyCounts.has(id)) b.textContent = replyCounts.get(id); });
+  }
+  return tok === fTok;
+}
 function newThreadSheet() {
   if (!canPost()) return;
   sheet(`<h3>New thread</h3><label class="lbl" for="tg">Category</label><select id="tg">${FTAGS.map(([k, label]) => `<option value="${k}"${k === (fState.tag || 'general') ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
     <label class="lbl" for="t">Topic</label><input id="t" maxlength="100" placeholder="e.g. Strange lights over Spruce Knob last night">
     <label class="lbl" for="b">Message</label><textarea id="b" maxlength="2000" placeholder="What happened, where, when…" style="min-height:140px"></textarea>
+    <p class="meta" style="margin:4px 0 0">Tip: start a line with “&gt; ” to quote.</p>
     <p class="err" id="e"></p><button class="b" id="go">Post thread</button><button class="b s" id="cx">Cancel</button>`);
   $('#cx').onclick = closeSheet;
   $('#go').onclick = async () => { const t = $('#t').value.trim(); if (t.length < 3) { $('#e').textContent = 'Topic is too short.'; return; }
     $('#go').disabled = true;
     try { const ref = await addDoc(collection(db, 'threads'), {title: t, body: $('#b').value.trim().slice(0, 2000), tag: $('#tg').value, authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp()});
-      closeSheet(); sfx('success'); const g = await getDoc(ref); openThread({id: ref.id, ...g.data()}); }
+      closeSheet(); sfx('success'); replyCounts.set(ref.id, 0); const g = await getDoc(ref); openThread({id: ref.id, ...g.data()}); }
     catch { $('#e').textContent = 'Could not post.'; $('#go').disabled = false; } };
 }
 function drawThreadList() {
   const tl = $('#tl'); if (!tl) return;
   let list = threads.filter(t => (!fState.tag || (t.tag || 'general') === fState.tag) && (!fState.q || (t.title + ' ' + (t.body || '')).toLowerCase().includes(fState.q)));
   if (fState.sort === 'replies') list = [...list].sort((a, b) => (replyCounts.get(b.id) || 0) - (replyCounts.get(a.id) || 0));
+  else if (fState.sort === 'open') list = list.filter(t => replyCounts.get(t.id) === 0);
   $('#fcount').textContent = `${list.length} thread${list.length === 1 ? '' : 's'}`;
   if (!list.length) { tl.innerHTML = `<div class="empty win">${sprite('ghost', 48)}<p>${threads.length ? 'Nothing matches this filter.' : 'No threads yet.'}</p><button class="b" id="nt2" style="width:auto;display:inline-block">＋ Start the first thread</button></div>`; $('#nt2').onclick = newThreadSheet; return; }
-  tl.innerHTML = list.map(t => `<button class="trow raised" data-id="${esc(t.id)}"><span class="tav" data-av="${esc(t.authorID)}">${avatarHtml(profCache.get(t.authorID), true)}</span>
-    <span class="tmain"><b>${esc(t.title)}</b><span class="tmeta">${tagChip(t.tag)}<span>by ${esc(t.authorName || 'User')}</span><span>· ${ago(t.createdAt)}</span></span>
-    ${t.body ? `<span class="tprev">${esc(t.body.slice(0, 140))}${t.body.length > 140 ? '…' : ''}</span>` : ''}</span>
-    <span class="tcount sunken"><b data-rc="${esc(t.id)}">${replyCounts.has(t.id) ? replyCounts.get(t.id) : '·'}</b><small>replies</small></span></button>`).join('');
+  const shown = list.slice(0, fShown);
+  tl.innerHTML = shown.map(t => { const isNew = t.createdAt?.toDate && Date.now() - t.createdAt.toDate() < 864e5;
+    return `<button class="trow raised" data-id="${esc(t.id)}" style="--tc:${ftag(t.tag)[2]}"><span class="tav" data-av="${esc(t.authorID)}">${avatarHtml(profCache.get(t.authorID), true)}</span>
+    <span class="tmain"><b>${esc(t.title)}${isNew ? ' <span class="badge">NEW</span>' : ''}</b><span class="tmeta">${tagChip(t.tag)}<span>by ${esc(t.authorName || 'User')}</span><span>· ${ago(t.createdAt)}</span></span>
+    ${t.body ? `<span class="tprev">${esc(t.body.replace(/^> .*$/gm, '').trim().slice(0, 140))}${t.body.length > 140 ? '…' : ''}</span>` : ''}</span>
+    <span class="tcount sunken"><b data-rc="${esc(t.id)}">${replyCounts.has(t.id) ? replyCounts.get(t.id) : '·'}</b><small>replies</small></span></button>`; }).join('')
+    + (list.length > shown.length ? `<button class="b s fmore" id="fmore">Show more (${list.length - shown.length})</button>` : '');
+  const mb = $('#fmore'); if (mb) mb.onclick = () => { fShown += FPAGE; drawThreadList(); };
+  const tok = fTok; loadCounts(tok, shown.map(t => t.id));
 }
 async function forumList() {
+  const tok = ++fTok; fShown = FPAGE;
   const el = $('#forum');
   el.innerHTML = `<div class="pwrap"><div class="pcard win"><div class="tbar">${sprite('eye', 14)}<span>COMMUNITY FORUMS</span></div>
     <div class="pad fhead"><div class="grow"><h2 style="margin:0">Campfire Talk</h2><p class="meta">Share sightings, plan expeditions and swap local legends.</p></div><button class="b" id="nt" style="width:auto">＋ New thread</button></div>
     <div class="pad ftool"><div class="search sunken" style="max-width:none;flex:1 1 240px"><svg viewBox="0 0 8 8" width="16" height="16" fill="#8798AA" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM1 4h4v1h-4zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1z"/></svg><input id="fq" placeholder="Search threads…" aria-label="Search threads" value="${esc(fState.q)}"></div>
-      <select id="fs" aria-label="Sort threads" style="width:auto;margin:0"><option value="new"${fState.sort === 'new' ? ' selected' : ''}>Newest</option><option value="replies"${fState.sort === 'replies' ? ' selected' : ''}>Most replies</option></select></div>
+      <select id="fs" aria-label="Sort threads" style="width:auto;margin:0"><option value="new"${fState.sort === 'new' ? ' selected' : ''}>Newest</option><option value="replies"${fState.sort === 'replies' ? ' selected' : ''}>Most replies</option><option value="open"${fState.sort === 'open' ? ' selected' : ''}>Unanswered</option></select></div>
     <div class="chips ftags" id="ftg"><button class="chip${!fState.tag ? ' on' : ''}" data-t="">All</button>${FTAGS.map(([k, label, col]) => `<button class="chip${fState.tag === k ? ' on' : ''}" data-t="${k}"><span class="dot" style="background:${col}"></span>${esc(label)}</button>`).join('')}<span class="meta" id="fcount" style="margin-left:auto;align-self:center;white-space:nowrap"></span></div></div>
     <div id="tl" class="tlist"><p class="meta">Loading…</p></div></div>`;
   $('#nt').onclick = newThreadSheet;
-  let qT; $('#fq').oninput = e => { clearTimeout(qT); qT = setTimeout(() => { fState.q = e.target.value.trim().toLowerCase(); drawThreadList(); }, 200); };
-  $('#fs').onchange = e => { fState.sort = e.target.value; drawThreadList(); };
-  $('#ftg').onclick = e => { const c = e.target.closest('[data-t]'); if (!c) return; fState.tag = c.dataset.t; document.querySelectorAll('#ftg .chip').forEach(x => x.classList.toggle('on', x === c)); drawThreadList(); };
-  $('#tl').onclick = e => { const i = e.target.closest('.trow'); if (i) openThread(threads.find(t => t.id === i.dataset.id)); };
+  let qT; $('#fq').oninput = e => { clearTimeout(qT); qT = setTimeout(() => { fState.q = e.target.value.trim().toLowerCase(); fShown = FPAGE; drawThreadList(); }, 200); };
+  // sorting by replies or unanswered needs the count of every loaded thread, not only the visible ones
+  const withAllCounts = async () => { if (fState.sort === 'new') return; if (await loadCounts(tok, threads.map(t => t.id))) drawThreadList(); };
+  $('#fs').onchange = e => { fState.sort = e.target.value; fShown = FPAGE; drawThreadList(); withAllCounts(); };
+  $('#ftg').onclick = e => { const c = e.target.closest('[data-t]'); if (!c) return; fState.tag = c.dataset.t; fShown = FPAGE; document.querySelectorAll('#ftg .chip').forEach(x => x.classList.toggle('on', x === c)); drawThreadList(); };
+  $('#tl').onclick = e => { if (e.target.closest('#fmore')) return; const i = e.target.closest('.trow'); if (i) openThread(threads.find(t => t.id === i.dataset.id)); };
   try {
     const snap = await getDocs(query(collection(db, 'threads'), orderBy('createdAt', 'desc'), limit(100)));
+    if (tok !== fTok) return;
     threads = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(t => okItem(t.authorID, t.id));
     drawThreadList();
-    // avatars + reply counts load in the background
-    [...new Set(threads.map(t => t.authorID))].slice(0, 60).forEach(async uid => { const pr = await getProfile(uid);
+    // avatars load in the background
+    [...new Set(threads.map(t => t.authorID))].slice(0, 60).forEach(async uid => { const pr = await getProfile(uid); if (tok !== fTok) return;
       document.querySelectorAll(`.tav[data-av="${CSS.escape(uid)}"]`).forEach(n => n.innerHTML = avatarHtml(pr, true)); });
-    await Promise.all(threads.slice(0, 50).map(async t => { try { const c = await getCountFromServer(collection(db, `threads/${t.id}/posts`)); replyCounts.set(t.id, c.data().count);
-      const b = document.querySelector(`[data-rc="${CSS.escape(t.id)}"]`); if (b) b.textContent = c.data().count; } catch {} }));
-    if (fState.sort === 'replies') drawThreadList();
-  } catch { $('#tl').innerHTML = '<p class="err">Could not load forums.</p>'; }
+    withAllCounts();
+  } catch { const tl = $('#tl'); if (tl && tok === fTok) tl.innerHTML = '<p class="err">Could not load forums.</p>'; }
 }
-const postActions = (p, kind) => user && (user.uid === p.authorID || isAdmin())
+const postActions = (p, kind, i) => (kind === 'post' && user ? `<button class="lnk" data-a="quo" data-i="${i}">Quote</button>` : '') + (user && (user.uid === p.authorID || isAdmin())
   ? `<button class="lnk red" data-a="del" data-id="${esc(p.id)}">Delete</button>`
-  : `<button class="lnk" data-a="rep" data-id="${esc(p.id)}">Report</button>${kind === 'post' ? `<button class="lnk" data-a="blk" data-u="${esc(p.authorID)}">Block user</button>` : ''}`;
+  : `<button class="lnk" data-a="rep" data-id="${esc(p.id)}">Report</button>${kind === 'post' ? `<button class="lnk" data-a="blk" data-u="${esc(p.authorID)}">Block user</button>` : ''}`);
 async function openThread(t) {
   if (!t) return;
+  const tok = ++fTok;
   const el = $('#forum'), mine = user && (user.uid === t.authorID || isAdmin());
   const op = await getProfile(t.authorID);
+  if (tok !== fTok) return;
   el.innerHTML = `<div class="pwrap"><button class="b s" id="bk" style="width:auto;display:inline-block">← All threads</button>
-    <article class="post win op"><div class="tbar">${sprite('eye', 14)}<span>THREAD</span>${tagChip(t.tag)}</div><div class="pad">
+    <article class="post win op" style="--tc:${ftag(t.tag)[2]}"><div class="tbar">${sprite('eye', 14)}<span>THREAD</span>${tagChip(t.tag)}</div><div class="pad">
       <h2 class="ttl">${esc(t.title)}</h2>
       <div class="phd">${avatarHtml(op, true)}<div><b>${plink(t.authorID, t.authorName)}</b><span class="meta">${ago(t.createdAt)} · ${fmt(t.createdAt)}</span></div></div>
-      ${t.body ? `<p class="pbody2">${esc(t.body)}</p>` : ''}
-      <div class="acts">${mine ? '<button class="lnk red" id="dt">Delete thread</button>' : '<button class="lnk" id="rt">Report thread</button>'}</div></div></article>
+      ${t.body ? `<p class="pbody2">${fBody(t.body)}</p>` : ''}
+      <div class="acts"><button class="lnk" id="gr">Reply</button>${mine ? '<button class="lnk red" id="dt">Delete thread</button>' : '<button class="lnk" id="rt">Report thread</button>'}</div></div></article>
     <h3 id="rh">Replies</h3><div id="pl"><p class="meta">Loading…</p></div>
-    <section class="panel win"><div class="tbar"><span>WRITE A REPLY</span></div><div class="pad">
-      <textarea id="rp" maxlength="2000" placeholder="${user ? 'Share what you know…' : 'Sign in to reply'}" style="min-height:90px"></textarea>
+    <section class="panel win" id="rbox"><div class="tbar"><span>WRITE A REPLY</span></div><div class="pad">
+      <textarea id="rp" maxlength="2000" placeholder="${user ? 'Share what you know…  (Ctrl+Enter to send)' : 'Sign in to reply'}" style="min-height:90px"></textarea>
       <div class="fl"><span class="meta grow" id="rc">0 / 2000</span><button class="b" id="sd" style="width:auto">Send reply</button></div></div></section></div>`;
+  el.scrollIntoView?.({block: 'start'}); window.scrollTo?.({top: 0});
+  const rp = $('#rp'), count = () => { $('#rc').textContent = `${rp.value.length} / 2000`; };
+  rp.value = drafts.get(t.id) || ''; count();
+  rp.oninput = () => { drafts.set(t.id, rp.value); count(); };
+  rp.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('#sd').click(); };
   $('#bk').onclick = forumList;
-  $('#rp').oninput = () => { $('#rc').textContent = `${$('#rp').value.length} / 2000`; };
-  if (mine) $('#dt').onclick = async () => { await deleteDoc(doc(db, 'threads', t.id)); forumList(); }; else $('#rt').onclick = async () => { await report('thread', t.id); forumList(); };
+  $('#gr').onclick = () => { $('#rbox').scrollIntoView({behavior: 'smooth', block: 'center'}); rp.focus(); };
+  if (mine) $('#dt').onclick = async () => {
+    if (!(await askYes('Delete thread?', 'The thread will be removed for everyone. This cannot be undone.', 'Delete'))) return;
+    try {
+      // best effort: remove replies too (the rules decide whose replies may be deleted)
+      try { const ps = await getDocs(query(collection(db, `threads/${t.id}/posts`), limit(500))); await Promise.all(ps.docs.map(d => deleteDoc(d.ref).catch(() => {}))); } catch {}
+      await deleteDoc(doc(db, 'threads', t.id)); replyCounts.delete(t.id); drafts.delete(t.id); sfx('success'); forumList();
+    } catch { toast('Could not delete the thread.'); } };
+  else $('#rt').onclick = async () => { await report('thread', t.id); forumList(); };
+  let posts = [];
   const load = async () => {
     const snap = await getDocs(query(collection(db, `threads/${t.id}/posts`), orderBy('createdAt'), limit(500)));
-    const posts = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(p => okItem(p.authorID, p.id));
-    replyCounts.set(t.id, posts.length);
-    $('#rh').textContent = `${posts.length} ${posts.length === 1 ? 'reply' : 'replies'}`;
+    if (tok !== fTok) return;
+    posts = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(p => okItem(p.authorID, p.id));
+    replyCounts.set(t.id, snap.size);
     const profs = await Promise.all(posts.map(p => getProfile(p.authorID)));
+    if (tok !== fTok) return;
+    $('#rh').textContent = `${snap.size} ${snap.size === 1 ? 'reply' : 'replies'}` + (snap.size >= 500 ? ' (showing the first 500)' : '');
     $('#pl').innerHTML = posts.length ? posts.map((p, i) => `<article class="post win${p.authorID === t.authorID ? ' byop' : ''}"><div class="pad">
       <div class="phd">${avatarHtml(profs[i], true)}<div><b>${plink(p.authorID, p.authorName)}</b>${p.authorID === t.authorID ? ' <span class="badge">AUTHOR</span>' : ''}<span class="meta">${ago(p.createdAt)}</span></div><span class="pnum">#${i + 1}</span></div>
-      <p class="pbody2">${esc(p.text)}</p><div class="acts">${postActions(p, 'post')}</div></div></article>`).join('') : `<div class="empty win"><p>No replies yet — be the first.</p></div>`;
-    $('#pl').onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return;
-      if (b.dataset.a === 'del') { await deleteDoc(doc(db, `threads/${t.id}/posts`, b.dataset.id)); load(); }
-      if (b.dataset.a === 'rep') { await report('post', b.dataset.id); load(); }
-      if (b.dataset.a === 'blk') { block(b.dataset.u); load(); } };
+      <p class="pbody2">${fBody(p.text)}</p><div class="acts">${postActions(p, 'post', i)}</div></div></article>`).join('') : `<div class="empty win"><p>No replies yet — be the first.</p></div>`;
   };
-  load().catch(() => $('#pl').innerHTML = '<p class="err">Could not load replies.</p>');
-  $('#sd').onclick = async () => { if (!canPost()) return; const x = $('#rp').value.trim(); if (!x) return;
+  $('#pl').onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return;
+    try {
+      if (b.dataset.a === 'quo') { const p = posts[+b.dataset.i]; if (!p) return; const q = p.text.split('\n').filter(l => !l.startsWith('> ')).join(' ').trim().slice(0, 200);
+        rp.value = `${rp.value ? rp.value.replace(/\s*$/, '\n\n') : ''}> ${p.authorName || 'User'}: ${q}\n\n`.slice(0, 2000); drafts.set(t.id, rp.value); count(); $('#rbox').scrollIntoView({behavior: 'smooth', block: 'center'}); rp.focus(); }
+      if (b.dataset.a === 'del') { if (!(await askYes('Delete reply?', 'This reply will be removed.', 'Delete'))) return; await deleteDoc(doc(db, `threads/${t.id}/posts`, b.dataset.id)); await load(); }
+      if (b.dataset.a === 'rep') { await report('post', b.dataset.id); await load(); }
+      if (b.dataset.a === 'blk') { await block(b.dataset.u); await load(); }
+    } catch { toast('Something went wrong. Try again.'); } };
+  load().catch(() => { const pl = $('#pl'); if (pl && tok === fTok) pl.innerHTML = '<p class="err">Could not load replies.</p>'; });
+  $('#sd').onclick = async () => { if (!canPost()) return; const x = rp.value.trim(); if (!x) return;
     $('#sd').disabled = true;
-    try { await addDoc(collection(db, `threads/${t.id}/posts`), {text: x.slice(0, 2000), authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp()}); $('#rp').value = ''; $('#rc').textContent = '0 / 2000'; await load(); sfx('success');
-      $('#pl').lastElementChild?.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+    try { await addDoc(collection(db, `threads/${t.id}/posts`), {text: x.slice(0, 2000), authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp()}); rp.value = ''; drafts.delete(t.id); count(); await load(); sfx('success');
+      $('#pl')?.lastElementChild?.scrollIntoView({behavior: 'smooth', block: 'center'}); }
     catch { toast('Could not post reply.'); }
-    $('#sd').disabled = false; };
+    const sd = $('#sd'); if (sd) sd.disabled = false; };
 }
 
 // ---------- presence: online status + last seen (Firestore heartbeat; online = seen in the last 2.5 min) ----------
