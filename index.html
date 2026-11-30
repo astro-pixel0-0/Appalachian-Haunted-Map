@@ -1082,7 +1082,9 @@ body:has(#games.on) #fx{display:none}
 <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
 <script type="module">
 import {atlas, basemap} from "./map.js";
-import {mountWallpaper, chooseWallpaper, wallpaperName} from './profile-scenes/picker.js';
+import {mountWallpaper} from './profile-scenes/picker.js';
+import {artURL, scenes} from './profile-scenes/catalog.js';
+import {motionEnabled, setMotion} from './profile-scenes/renderer.js';
 import * as cfg from './config.js';
 const firebaseConfig = cfg.firebaseConfig;
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -1987,6 +1989,7 @@ const BGS = [
 ];
 const bgCache = {};
 const bgUrl = id => {
+  if (scenes.has(id)) return artURL(id, 'preview');
   if (!BGS.some(([k]) => k === id)) return null;
   return bgCache[id] || (bgCache[id] = bgCanvas(id).toDataURL('image/png'));
 };
@@ -2132,7 +2135,15 @@ const abgBase = {};
 const abgFrame = (id, g, f) => { const A = ABG[id]; if (A.base) g.drawImage(abgBase[id] || (abgBase[id] = bgCanvas(A.base)), 0, 0); A.draw(g, f); };
 const abgPoster = id => { const c = document.createElement('canvas'); c.width = AB.W; c.height = AB.H; abgFrame(id, c.getContext('2d'), 46); return c; };
 // a banner is a live canvas for animated scenes and a plain image for the rest
-const bannerHtml = id => ABG[id] ? `<canvas class="abg" data-abg="${id}" width="192" height="64" aria-hidden="true"></canvas>` : bgUrl(id) ? `<img alt="" src="${bgUrl(id)}" style="image-rendering:pixelated">` : '';
+const bannerHtml = (id, animate) => {
+  if (scenes.has(id)) return `<profile-scene scene="${id}" aria-hidden="true"${animate === undefined ? '' : ` preview-motion="${animate ? 'on' : 'off'}"`}></profile-scene>`;
+  if (ABG[id]) return `<canvas class="abg" data-abg="${id}" width="192" height="64" aria-hidden="true"></canvas>`;
+  const url = bgUrl(id);
+  return url ? `<img alt="" src="${url}" style="image-rendering:pixelated">` : '';
+};
+function sceneTile(id, selected) {
+  return `<label><input type="radio" name="bg" value="${id}"${selected === id ? ' checked' : ''}><span class="bgt"><img alt="" loading="lazy" src="${artURL(id, 'preview')}"></span>${esc(scenes.get(id).name)}</label>`;
+}
 const ABG_STILL = matchMedia('(prefers-reduced-motion: reduce)');
 setInterval(() => { if (document.hidden) return; const f = Math.floor(performance.now() / 100);
   document.querySelectorAll('canvas[data-abg]').forEach(c => { const id = c.dataset.abg; if (!ABG[id] || !c.getClientRects().length || (ABG_STILL.matches && c.dataset.on)) return; c.dataset.on = '1'; abgFrame(id, c.getContext('2d'), f); }); }, 100);
@@ -2262,7 +2273,6 @@ const pageBg = (el, id) => {
     el.style.setProperty('--pm', [...A.move].reverse().join(',')); el.style.animation = `pbgMove ${A.dur}s steps(${A.steps || 48}) infinite`; return; }
   const u = pbgUrl(id); el.style.backgroundImage = u ? `url(${u})` : ''; el.style.backgroundSize = u ? '144px 144px' : ''; el.style.imageRendering = u ? 'pixelated' : ''; };
 const safeUrl = u => { try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
-const openWallpaper = (current, onApply) => chooseWallpaper({current, patterns: PBGS, patternURL: pbgUrl, applyPattern: pageBg, onApply});
 const plink = (uid, name) => uid ? `<a href="#" class="prof" data-uid="${esc(uid)}">${esc(name || 'User')}</a>` : esc(name || 'User');
 document.addEventListener('click', e => { const a = e.target.closest('a.prof'); if (!a) return; e.preventDefault(); e.stopPropagation(); openProfile(a.dataset.uid); }, true);
 const profCache = new Map();
@@ -2406,23 +2416,6 @@ async function myProfileSection() {
   }, 350); };
   $('#fsr').onclick = e => { const it = e.target.closest('[data-uid]'); if (it) openProfile(it.dataset.uid); };
   $('#ep').onclick = () => { if (canPost()) editProfile(p); };
-  const uid = user.uid, wallpaperButton = document.createElement('button');
-  wallpaperButton.className = 'b s wall-open'; wallpaperButton.textContent = 'Wallpaper';
-  $('#ep').after(wallpaperButton);
-  wallpaperButton.onclick = () => {
-    if (!canPost()) return;
-    openWallpaper(p?.pbg, async id => {
-      if (user?.uid !== uid) throw new Error('Session changed');
-      if (!p) await ensureProfile();
-      await updateDoc(doc(db, 'users', uid), {pbg: id, updatedAt: serverTimestamp()});
-      profCache.delete(uid);
-      if (p) p.pbg = id;
-      if (box.isConnected && user?.uid === uid) {
-        pageBg(box.closest('#profile'), id);
-        if (!p) myProfileSection();
-      }
-    });
-  };
   try {
     const rq = await getDocs(collection(db, `requests/${user.uid}/in`));
     const rbox = $('#freq'); if (rbox && rq.size) rbox.innerHTML = '<p class="meta">Friend requests</p>' + rq.docs.map(d => `<div class="item fl"><span class="grow">${plink(d.id, d.data().name)}</span><button class="b" style="width:auto" data-acc="${esc(d.id)}" data-n="${esc(d.data().name)}">Accept</button><button class="b s" style="width:auto" data-dec="${esc(d.id)}">Decline</button></div>`).join('');
@@ -2447,14 +2440,25 @@ const cropJpeg = (file, w, h, q) => new Promise((res, rej) => { const img = new 
 function editProfile(p0) {
   const p = {...(p0 || {})}; let avatar = JPEG.test(p.avatar || '') ? p.avatar : '', banner = JPEG.test(p.banner || '') ? p.banner : '';
   const fr = FRAMES.some(([k]) => k === p.frame) ? p.frame : 'none';
-  let wallpaper = p.pbg || 'graphite';
+  const wallpaper = p.pbg || 'graphite';
   sheet(`<h3>Edit profile</h3>
    <label class="lbl" for="pn">Display name</label><input id="pn" maxlength="30" value="${esc(p.name || user.displayName || '')}">
    <label class="lbl" for="pb">About you</label><textarea id="pb" maxlength="300" placeholder="Favourite haunts, what you hunt for, gear…">${esc(p.bio || '')}</textarea>
    <span class="lbl">Avatar</span><div class="fl"><span id="avp"></span><div class="grow"><input type="file" id="pa" accept="image/*" aria-label="Choose avatar"><button class="b s" id="par" style="width:auto">Remove</button></div></div>
    <span class="lbl">Frame</span><div class="frames" id="frs">${FRAMES.map(([k, label, an], i) => `${an && !FRAMES[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="frame" value="${k}"${k === fr ? ' checked' : ''}><span class="fr fr-${k} sm"><div><div class="av">${sprite('ghost', 22)}</div></div></span>${esc(label)}</label>`).join('')}</div>
-   <span class="lbl">Background</span><div class="bgs" id="bgs"><label><input type="radio" name="bg" value=""${!bgUrl(p.bg) ? ' checked' : ''}><span class="bgt none">${sprite('ghost', 20)}</span>None</label>${BGS.map(([k, label, an], i) => `${an && !BGS[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="bg" value="${k}"${k === p.bg ? ' checked' : ''}><span class="bgt">${bannerHtml(k)}</span>${esc(label)}</label>`).join('')}</div>
-   <span class="lbl">Page background</span><button type="button" class="wall-edit" id="wall-edit">${sprite('pencil', 14)} Choose wallpaper…</button> <span class="meta" id="wall-value"></span>
+   <span class="lbl" id="background-label">Background</span>
+   <div class="bgs" id="bgs" role="radiogroup" aria-labelledby="background-label">
+     ${Array.from(scenes.keys(), id => sceneTile(id, p.bg)).join('')}
+     <b class="sublbl">Classic</b><label><input type="radio" name="bg" value=""${!bgUrl(p.bg) ? ' checked' : ''}><span class="bgt none">${sprite('ghost', 20)}</span>None</label>
+     ${BGS.map(([k, label, an], i) => `${an && !BGS[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="bg" value="${k}"${k === p.bg ? ' checked' : ''}><span class="bgt">${bannerHtml(k)}</span>${esc(label)}</label>`).join('')}
+   </div>
+   <label class="ck"><input type="checkbox" id="scene-motion"${motionEnabled() ? ' checked' : ''}> Animate scenes on this device</label>
+   <label class="lbl" for="page-background">Page background</label>
+   <select class="sunken" id="page-background">
+     <optgroup label="Patterns">${PBGS.filter(([, , animated]) => !animated).map(([id, name]) => `<option value="${id}"${id === wallpaper ? ' selected' : ''}>${esc(name)}</option>`).join('')}</optgroup>
+     <optgroup label="Animated patterns">${PBGS.filter(([, , animated]) => animated).map(([id, name]) => `<option value="${id}"${id === wallpaper ? ' selected' : ''}>${esc(name)}</option>`).join('')}</optgroup>
+     <optgroup label="Scenes">${Array.from(scenes, ([id, scene]) => `<option value="${id}"${id === wallpaper ? ' selected' : ''}>${esc(scene.name)}</option>`).join('')}</optgroup>
+   </select>
    <span class="lbl">Own banner image (replaces the background)</span><div id="bnp" class="pban sunken" style="height:90px"></div><input type="file" id="pbn" accept="image/*" aria-label="Choose banner"><button class="b s" id="pbr" style="width:auto">Remove own banner</button>
    <label class="lbl" for="pvis">${sprite('shield', 14)} Who can see my details (about me, links, friends) and when I'm online</label>
    <select id="pvis" class="sunken"><option value="all"${(p.vis || 'all') === 'all' ? ' selected' : ''}>Everyone signed in</option><option value="friends"${p.vis === 'friends' ? ' selected' : ''}>Only my friends</option><option value="nobody"${p.vis === 'nobody' ? ' selected' : ''}>Nobody</option></select>
@@ -2464,14 +2468,24 @@ function editProfile(p0) {
   const paint = () => {
     $('#avp').innerHTML = avatarHtml({avatar, frame: document.querySelector('#frs input:checked')?.value});
     const pbId = document.querySelector('#bgs input:checked')?.value, pb = bgUrl(pbId);
-    $('#bnp').innerHTML = banner ? `<img alt="" src="${banner}">` : pb ? bannerHtml(pbId) : sprite('ghost', 48);
+    $('#bnp').innerHTML = banner ? `<img alt="" src="${banner}">` : pb ? bannerHtml(pbId, $('#scene-motion').checked) : sprite('ghost', 48);
   };
+  function previewScene() {
+    const radio = $('#bgs input:checked');
+    const old = $('#bgs profile-scene');
+    if (old && old.getAttribute('scene') !== radio.value) old.remove();
+    if (scenes.has(radio.value) && !radio.nextElementSibling.querySelector('profile-scene')) {
+      radio.nextElementSibling.insertAdjacentHTML('beforeend', bannerHtml(radio.value));
+    }
+    for (const scene of document.querySelectorAll('#sheetBody profile-scene')) {
+      scene.setAttribute('preview-motion', $('#scene-motion').checked ? 'on' : 'off');
+    }
+  }
   paint();
-  $('#frs').onchange = paint; $('#bgs').onchange = paint;
-  $('#wall-value').textContent = wallpaperName(wallpaper, PBGS);
-  $('#wall-edit').onclick = () => openWallpaper(wallpaper, id => {
-    wallpaper = id; $('#wall-value').textContent = wallpaperName(id, PBGS);
-  });
+  previewScene();
+  $('#frs').onchange = paint;
+  $('#bgs').onchange = () => { paint(); previewScene(); };
+  $('#scene-motion').onchange = previewScene;
   $('#pa').onchange = async e => { const f = e.target.files[0]; if (f) { try { avatar = await cropJpeg(f, 192, 192, 0.85); paint(); } catch { $('#e').textContent = 'Could not read that image.'; } } };
   $('#pbn').onchange = async e => { const f = e.target.files[0]; if (f) { try { banner = await cropJpeg(f, 960, 320, 0.75); paint(); } catch { $('#e').textContent = 'Could not read that image.'; } } };
   $('#par').onclick = () => { avatar = ''; paint(); }; $('#pbr').onclick = () => { banner = ''; paint(); };
@@ -2481,7 +2495,8 @@ function editProfile(p0) {
     const links = {};
     for (const [k, label] of NETS) { const v = $('#l_' + k).value.trim(); if (!v) continue; const u = safeUrl(v);
       if (!u) { $('#e').textContent = `${label}: use a full https:// link.`; return; } links[k] = u.slice(0, 200); }
-    const data = {name, nameLower: name.toLowerCase(), bio: $('#pb').value.trim().slice(0, 300), frame: document.querySelector('#frs input:checked')?.value || 'none', bg: document.querySelector('#bgs input:checked')?.value || '', pbg: wallpaper, links, updatedAt: serverTimestamp()};
+    const data = {name, nameLower: name.toLowerCase(), bio: $('#pb').value.trim().slice(0, 300), frame: document.querySelector('#frs input:checked')?.value || 'none', bg: document.querySelector('#bgs input:checked')?.value || '', pbg: $('#page-background').value, links, updatedAt: serverTimestamp()};
+    const animate = $('#scene-motion').checked;
     if (avatar) data.avatar = avatar; if (banner) data.banner = banner;
     data.vis = ['all', 'friends', 'nobody'].includes($('#pvis').value) ? $('#pvis').value : 'all'; myVis = data.vis; heartbeat();
     $('#go').disabled = true;
@@ -2489,6 +2504,7 @@ function editProfile(p0) {
       if (isAdmin()) data.admin = true;
       await setDoc(doc(db, 'users', user.uid), data);
       if (name !== user.displayName) await updateProfile(user, {displayName: name});
+      setMotion(animate);
       profCache.delete(user.uid); closeSheet(); sfx('success'); profile();
     } catch { $('#e').textContent = 'Could not save. Images may be too large — try another picture.'; $('#go').disabled = false; }
   };
