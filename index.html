@@ -968,6 +968,7 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 body:has(#games.on) #fx{display:none}
 </style>
 <link rel="stylesheet" href="./groups.css">
+<link rel="stylesheet" href="./profile-scenes/wallpaper.css">
 </head>
 <body><div id="boot" aria-hidden="true"><div class="bt-scan"></div><div class="bt-box">
   <div class="bt-logo"><svg viewBox="0 0 12 12" width="48" height="48" shape-rendering="crispEdges" fill="#AAB8C5"><path d="M4 1h4v1h-4zM3 2h6v1h-6zM2 3h8v1h-8zM2 4h2v1h-2zM5 4h2v1h-2zM8 4h2v1h-2zM2 5h2v1h-2zM5 5h2v1h-2zM8 5h2v1h-2zM2 6h8v1h-8zM2 7h8v1h-8zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h1v1h-1zM4 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1z"/></svg>
@@ -1081,6 +1082,7 @@ body:has(#games.on) #fx{display:none}
 <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
 <script type="module">
 import {atlas, basemap} from "./map.js";
+import {mountWallpaper, chooseWallpaper, wallpaperName} from './profile-scenes/picker.js';
 import * as cfg from './config.js';
 const firebaseConfig = cfg.firebaseConfig;
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -2249,12 +2251,18 @@ const pbgUrl = id => {
 
 const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
 const pageBg = (el, id) => {
+  if (mountWallpaper(el, id)) {
+    el.style.backgroundImage = ''; el.style.backgroundSize = ''; el.style.backgroundColor = '';
+    el.style.backgroundPosition = ''; el.style.imageRendering = ''; el.style.animation = '';
+    return;
+  }
   const A = APBG[id] && PBGS.some(([k]) => k === id) ? APBG[id] : null;
   el.style.animation = ''; el.style.backgroundColor = ''; el.style.backgroundPosition = '';
   if (A) { el.style.backgroundColor = A.base; el.style.backgroundImage = apTiles(id).map(u => `url(${u})`).join(','); el.style.backgroundSize = '144px 144px'; el.style.imageRendering = 'pixelated';
     el.style.setProperty('--pm', [...A.move].reverse().join(',')); el.style.animation = `pbgMove ${A.dur}s steps(${A.steps || 48}) infinite`; return; }
   const u = pbgUrl(id); el.style.backgroundImage = u ? `url(${u})` : ''; el.style.backgroundSize = u ? '144px 144px' : ''; el.style.imageRendering = u ? 'pixelated' : ''; };
 const safeUrl = u => { try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
+const openWallpaper = (current, onApply) => chooseWallpaper({current, patterns: PBGS, patternURL: pbgUrl, applyPattern: pageBg, onApply});
 const plink = (uid, name) => uid ? `<a href="#" class="prof" data-uid="${esc(uid)}">${esc(name || 'User')}</a>` : esc(name || 'User');
 document.addEventListener('click', e => { const a = e.target.closest('a.prof'); if (!a) return; e.preventDefault(); e.stopPropagation(); openProfile(a.dataset.uid); }, true);
 const profCache = new Map();
@@ -2398,6 +2406,23 @@ async function myProfileSection() {
   }, 350); };
   $('#fsr').onclick = e => { const it = e.target.closest('[data-uid]'); if (it) openProfile(it.dataset.uid); };
   $('#ep').onclick = () => { if (canPost()) editProfile(p); };
+  const uid = user.uid, wallpaperButton = document.createElement('button');
+  wallpaperButton.className = 'b s wall-open'; wallpaperButton.textContent = 'Wallpaper';
+  $('#ep').after(wallpaperButton);
+  wallpaperButton.onclick = () => {
+    if (!canPost()) return;
+    openWallpaper(p?.pbg, async id => {
+      if (user?.uid !== uid) throw new Error('Session changed');
+      if (!p) await ensureProfile();
+      await updateDoc(doc(db, 'users', uid), {pbg: id, updatedAt: serverTimestamp()});
+      profCache.delete(uid);
+      if (p) p.pbg = id;
+      if (box.isConnected && user?.uid === uid) {
+        pageBg(box.closest('#profile'), id);
+        if (!p) myProfileSection();
+      }
+    });
+  };
   try {
     const rq = await getDocs(collection(db, `requests/${user.uid}/in`));
     const rbox = $('#freq'); if (rbox && rq.size) rbox.innerHTML = '<p class="meta">Friend requests</p>' + rq.docs.map(d => `<div class="item fl"><span class="grow">${plink(d.id, d.data().name)}</span><button class="b" style="width:auto" data-acc="${esc(d.id)}" data-n="${esc(d.data().name)}">Accept</button><button class="b s" style="width:auto" data-dec="${esc(d.id)}">Decline</button></div>`).join('');
@@ -2422,13 +2447,14 @@ const cropJpeg = (file, w, h, q) => new Promise((res, rej) => { const img = new 
 function editProfile(p0) {
   const p = {...(p0 || {})}; let avatar = JPEG.test(p.avatar || '') ? p.avatar : '', banner = JPEG.test(p.banner || '') ? p.banner : '';
   const fr = FRAMES.some(([k]) => k === p.frame) ? p.frame : 'none';
+  let wallpaper = p.pbg || 'graphite';
   sheet(`<h3>Edit profile</h3>
    <label class="lbl" for="pn">Display name</label><input id="pn" maxlength="30" value="${esc(p.name || user.displayName || '')}">
    <label class="lbl" for="pb">About you</label><textarea id="pb" maxlength="300" placeholder="Favourite haunts, what you hunt for, gear…">${esc(p.bio || '')}</textarea>
    <span class="lbl">Avatar</span><div class="fl"><span id="avp"></span><div class="grow"><input type="file" id="pa" accept="image/*" aria-label="Choose avatar"><button class="b s" id="par" style="width:auto">Remove</button></div></div>
    <span class="lbl">Frame</span><div class="frames" id="frs">${FRAMES.map(([k, label, an], i) => `${an && !FRAMES[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="frame" value="${k}"${k === fr ? ' checked' : ''}><span class="fr fr-${k} sm"><div><div class="av">${sprite('ghost', 22)}</div></div></span>${esc(label)}</label>`).join('')}</div>
    <span class="lbl">Background</span><div class="bgs" id="bgs"><label><input type="radio" name="bg" value=""${!bgUrl(p.bg) ? ' checked' : ''}><span class="bgt none">${sprite('ghost', 20)}</span>None</label>${BGS.map(([k, label, an], i) => `${an && !BGS[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="bg" value="${k}"${k === p.bg ? ' checked' : ''}><span class="bgt">${bannerHtml(k)}</span>${esc(label)}</label>`).join('')}</div>
-   <span class="lbl">Page background</span><div class="bgs pbgs" id="pbgs">${PBGS.map(([k, label, an], i) => `${an && !PBGS[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="pbg" value="${k}"${k === (p.pbg || 'graphite') ? ' checked' : ''}><span class="bgt pbt" data-pbg="${k}" style="background-image:url(${pbgUrl(k)})"></span>${esc(label)}</label>`).join('')}</div>
+   <span class="lbl">Page background</span><button type="button" class="wall-edit" id="wall-edit">${sprite('pencil', 14)} Choose wallpaper…</button> <span class="meta" id="wall-value"></span>
    <span class="lbl">Own banner image (replaces the background)</span><div id="bnp" class="pban sunken" style="height:90px"></div><input type="file" id="pbn" accept="image/*" aria-label="Choose banner"><button class="b s" id="pbr" style="width:auto">Remove own banner</button>
    <label class="lbl" for="pvis">${sprite('shield', 14)} Who can see my details (about me, links, friends) and when I'm online</label>
    <select id="pvis" class="sunken"><option value="all"${(p.vis || 'all') === 'all' ? ' selected' : ''}>Everyone signed in</option><option value="friends"${p.vis === 'friends' ? ' selected' : ''}>Only my friends</option><option value="nobody"${p.vis === 'nobody' ? ' selected' : ''}>Nobody</option></select>
@@ -2441,7 +2467,11 @@ function editProfile(p0) {
     $('#bnp').innerHTML = banner ? `<img alt="" src="${banner}">` : pb ? bannerHtml(pbId) : sprite('ghost', 48);
   };
   paint();
-  $('#frs').onchange = paint; $('#bgs').onchange = paint; $('#pbgs').onchange = paint;
+  $('#frs').onchange = paint; $('#bgs').onchange = paint;
+  $('#wall-value').textContent = wallpaperName(wallpaper, PBGS);
+  $('#wall-edit').onclick = () => openWallpaper(wallpaper, id => {
+    wallpaper = id; $('#wall-value').textContent = wallpaperName(id, PBGS);
+  });
   $('#pa').onchange = async e => { const f = e.target.files[0]; if (f) { try { avatar = await cropJpeg(f, 192, 192, 0.85); paint(); } catch { $('#e').textContent = 'Could not read that image.'; } } };
   $('#pbn').onchange = async e => { const f = e.target.files[0]; if (f) { try { banner = await cropJpeg(f, 960, 320, 0.75); paint(); } catch { $('#e').textContent = 'Could not read that image.'; } } };
   $('#par').onclick = () => { avatar = ''; paint(); }; $('#pbr').onclick = () => { banner = ''; paint(); };
@@ -2451,7 +2481,7 @@ function editProfile(p0) {
     const links = {};
     for (const [k, label] of NETS) { const v = $('#l_' + k).value.trim(); if (!v) continue; const u = safeUrl(v);
       if (!u) { $('#e').textContent = `${label}: use a full https:// link.`; return; } links[k] = u.slice(0, 200); }
-    const data = {name, nameLower: name.toLowerCase(), bio: $('#pb').value.trim().slice(0, 300), frame: document.querySelector('#frs input:checked')?.value || 'none', bg: document.querySelector('#bgs input:checked')?.value || '', pbg: document.querySelector('#pbgs input:checked')?.value || 'graphite', links, updatedAt: serverTimestamp()};
+    const data = {name, nameLower: name.toLowerCase(), bio: $('#pb').value.trim().slice(0, 300), frame: document.querySelector('#frs input:checked')?.value || 'none', bg: document.querySelector('#bgs input:checked')?.value || '', pbg: wallpaper, links, updatedAt: serverTimestamp()};
     if (avatar) data.avatar = avatar; if (banner) data.banner = banner;
     data.vis = ['all', 'friends', 'nobody'].includes($('#pvis').value) ? $('#pvis').value : 'all'; myVis = data.vis; heartbeat();
     $('#go').disabled = true;

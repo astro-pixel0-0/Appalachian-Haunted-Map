@@ -1,0 +1,238 @@
+import {artURL, scenes} from './catalog.js';
+
+const W = 960, H = 360, FPS = 24, TAU = Math.PI * 2;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const visible = new Set();
+let animationId = 0;
+const preferenceKey = 'appalachia.profile.motion';
+let savedMotion;
+function readMotion() {
+  try { savedMotion = localStorage.getItem(preferenceKey); } catch { savedMotion = null; }
+}
+readMotion();
+export function motionEnabled() {
+  return savedMotion === null ? !reduced.matches : savedMotion === 'on';
+}
+export function setMotion(enabled) {
+  savedMotion = enabled ? 'on' : 'off';
+  try { localStorage.setItem(preferenceKey, savedMotion); } catch {}
+  syncMotion();
+}
+function syncMotion() {
+  document.documentElement.toggleAttribute('data-still-wallpaper', !motionEnabled());
+  refresh();
+}
+
+const planes = new Map();
+function loadPlane(id, file) {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = artURL(id, file);
+  return img.decode().then(() => img);
+}
+function loadArt(id) {
+  if (!planes.has(id)) {
+    const layers = Promise.all(['distance','foreground','detail'].map(file => loadPlane(id, file)));
+    planes.set(id, layers);
+    layers.catch(() => { if (planes.get(id) === layers) planes.delete(id); });
+    // Live elements retain their own references. Bound the decoded-image cache.
+    if (planes.size > 3) planes.delete(planes.keys().next().value);
+  }
+  return planes.get(id);
+}
+
+function makeParticles(id) {
+  let seed = 29;
+  for (const ch of id) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+  const random = () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296);
+  return Array.from({length: 100}, () => [random(), random(), random(), random()]);
+}
+function fogRibbon(color) {
+  const tile = document.createElement('canvas');
+  tile.width = 256; tile.height = 32;
+  const g = tile.getContext('2d');
+  g.fillStyle = color;
+  for (let x = 0; x < 256; x += 2) {
+    const a = x / 256 * TAU;
+    const center = 17 + 4 * Math.sin(a * 2) + 3 * Math.cos(a * 3);
+    const span = 4 + 3 * Math.sin(a) + 2 * Math.cos(a * 2);
+    for (let y = Math.floor(center-span); y <= center+span; y++) {
+      g.globalAlpha = .10 * (1 - Math.min(1, Math.abs(y-center)/span)) * ((x/2+y)%3 ? 1 : .45);
+      g.fillRect(x,y,2,1);
+    }
+  }
+  return tile;
+}
+
+function atmosphere(g, scene, particles, phase) {
+  if (!scene.motes) return;
+  const kind = scene.motes, a = phase * TAU;
+  const amount = {fireflies: 19, rain: 96, snow: 75, leaves: 28, dust: 32, stars: 30, ash: 34}[kind];
+  for (let i=0; i<amount; i++) {
+    const [u,v,k,s] = particles[i];
+    let x = u * W, y = v * H;
+    if (kind === 'rain' || kind === 'snow' || kind === 'leaves' || kind === 'ash') {
+      const cycles = kind === 'rain' ? 16 + (i%4)*2 : 1 + i%3;
+      const travel = (v + phase*cycles) % 1;
+      const drift = kind === 'rain' ? -66*travel : 12*Math.sin(a*2 + v*TAU) + 24*travel;
+      x = Math.floor((x + drift + W) % W);
+      y = Math.floor(travel * (H+12)) - 9;
+      g.globalAlpha = .25 + .53*k;
+      if (kind === 'rain') {
+        g.fillStyle = '#9eafc5';
+        g.fillRect(x, y, 1, 3+i%4); g.fillRect(x-1, y+3+i%4, 1, 2);
+      } else if (kind === 'leaves') {
+        g.fillStyle = ['#d58947','#c15e36','#e1ac5b'][i%3];
+        g.fillRect(x,y,Math.cos(a*4+s*TAU)>0?3:1,2);
+      } else {
+        g.fillStyle = kind === 'snow' ? '#d6e2ef' : '#bcb0a8';
+        g.fillRect(x,y,1+(i%3===0),1+(i%4===0));
+      }
+    } else {
+      const star = kind === 'stars', fly = kind === 'fireflies';
+      x += star ? 0 : 8 * Math.cos(a+v*TAU);
+      y = star ? v * (scene.sky || 90) : H*(.44+v*.54) + 5*Math.sin(a*2+s*TAU);
+      g.globalAlpha = Math.max(0, Math.sin(a*(1+i%3)+s*TAU)) * (fly ? .82 : .48);
+      g.fillStyle = star ? '#dce7ee' : fly ? '#d7ce80' : '#b5a797';
+      g.fillRect(Math.round(x), Math.round(y), k>.76?2:1, 1);
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+function animateDetail(g, scene, image, angle, farX) {
+  const [kind, x, y] = scene.detail;
+  const wave = (harmonic, offset = 0) => (1 + Math.sin(angle*harmonic + offset)) / 2;
+  if (kind === 'water') {
+    for (let row=0; row<image.height; row+=3) {
+      const shift = Math.round(2*Math.sin(angle*3 + row*.22));
+      const height = Math.min(3,image.height-row);
+      g.drawImage(image,0,row,image.width,height,x+farX+shift,y+row,image.width,height);
+    }
+    return;
+  }
+  let dx = 0, dy = 0, strength;
+  switch (kind) {
+    case 'cloud': dx = 9*Math.sin(angle); dy = 2*Math.sin(angle*2); strength = .66; break;
+    case 'smoke': dx = 4*Math.sin(angle*2); dy = -5*wave(2); strength = .75; break;
+    case 'aurora': dx = 3*Math.sin(angle); dy = 3*Math.cos(angle); strength = .18+.64*wave(2); break;
+    case 'neon': strength = .12+.64*wave(2)+.16*wave(15); break;
+    case 'beam': strength = .18+.66*wave(3); break;
+    case 'lantern': strength = .14+.48*wave(6)+.22*wave(13); break;
+    case 'candle': strength = .22+.38*wave(5)+.22*wave(9); break;
+    case 'beacon': strength = .12+.80*Math.pow(wave(4),4); break;
+    default: strength = .16+.43*wave(2)+.17*wave(5);
+  }
+  g.globalAlpha = strength;
+  g.drawImage(image,x+farX+Math.round(dx),y+Math.round(dy));
+  g.globalAlpha = 1;
+}
+
+function drawPlane(g, image, x, y) {
+  g.drawImage(image,x,y);
+  // Extend the edge pixels into the few columns revealed by the camera.
+  // All drawing stays on the native pixel grid, including the light sprites.
+  const edge = x > 0 ? 0 : W-1, left = x > 0 ? 0 : W+x;
+  if (x) g.drawImage(image,edge,0,1,H,left,y,Math.abs(x),H);
+  if (y < 0) {
+    g.drawImage(image,0,H-1,W,1,x,H+y,W,-y);
+    if (x) g.drawImage(image,edge,H-1,1,1,left,H+y,Math.abs(x),-y);
+  }
+}
+
+export function drawFrame(g, scene, art, particles, fog, frame) {
+  const total = scene.seconds * FPS;
+  const phase = (frame % total) / total, a = phase * TAU;
+  const drift = Math.sin(a), farX = Math.round(drift*2), nearX = Math.round(drift*6);
+  g.save();
+  g.imageSmoothingEnabled = false;
+  drawPlane(g,art[0],farX,0);
+  animateDetail(g,scene,art[2],a,farX);
+  if (fog) {
+    const offset = Math.floor(phase*256);
+    for (let x=offset-256; x<W; x+=256) g.drawImage(fog,x,scene.mist[0]);
+  }
+  if (scene.light) {
+    const [x,y,color] = scene.light;
+    const brightness = (1+Math.cos(a*3))*.32;
+    g.fillStyle = color;
+    for (const [radius,alpha] of [[4,.15],[2,.35],[1,.9]]) {
+      g.globalAlpha = alpha*brightness;
+      g.fillRect(x+farX-radius,y-radius,radius*2+1,radius*2+1);
+    }
+    g.globalAlpha = 1;
+  }
+  drawPlane(g,art[1],nearX,Math.round(Math.cos(a)-1));
+  atmosphere(g, scene, particles, phase);
+  g.restore();
+}
+
+function tick(now) {
+  animationId = 0;
+  if (document.hidden) return;
+  let playing = false;
+  const frame = Math.floor(now * FPS / 1000);
+  for (const element of visible) {
+    if (!element.art) continue;
+    const animate = element.hasAttribute('preview-motion') ? element.getAttribute('preview-motion') === 'on' : motionEnabled();
+    element.paint(animate ? frame : 0);
+    playing ||= animate;
+  }
+  if (playing) animationId = requestAnimationFrame(tick);
+}
+function refresh() {
+  if (!document.hidden && !animationId && visible.size) animationId = requestAnimationFrame(tick);
+}
+const observer = new IntersectionObserver(entries => {
+  for (const {target,isIntersecting} of entries) {
+    if (isIntersecting && target.isConnected) {
+      visible.add(target); target.load();
+    } else visible.delete(target);
+  }
+  refresh();
+});
+document.addEventListener('visibilitychange', refresh);
+window.addEventListener('storage', e => { if (e.key === preferenceKey || e.key === null) { readMotion(); syncMotion(); } });
+reduced.addEventListener('change', syncMotion);
+syncMotion();
+
+export class ProfileScene extends HTMLElement {
+  static observedAttributes = ['scene','preview-motion'];
+  connectedCallback() { this.setup(); observer.observe(this); }
+  disconnectedCallback() { observer.unobserve(this); visible.delete(this); this.pending = null; this.art = null; }
+  attributeChangedCallback(name) {
+    if (name === 'scene' && this.isConnected) this.setup();
+    refresh();
+  }
+  setup() {
+    const id = this.getAttribute('scene');
+    this.pending = null; this.art = null; this.frame = -1;
+    this.scene = scenes.get(id);
+    if (!this.scene) { this.replaceChildren(); this.style.backgroundImage = ''; return; }
+    this.style.backgroundImage = 'url("' + artURL(id,'preview') + '")';
+    this.style.backgroundPosition = this.scene.focus+'% center';
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = W; this.canvas.height = H;
+    this.canvas.style.objectPosition = this.scene.focus+'% center';
+    this.canvas.setAttribute('aria-hidden','true');
+    this.g = this.canvas.getContext('2d');
+    this.replaceChildren(this.canvas);
+    this.particles = makeParticles(id);
+    this.fog = this.scene.mist ? fogRibbon(this.scene.mist[1]) : null;
+    if (visible.has(this)) this.load();
+  }
+  load() {
+    if (!this.scene || !this.g || this.art || this.pending) return;
+    const promise = this.pending = loadArt(this.getAttribute('scene'));
+    promise.then(art => {
+      if (this.pending !== promise) return;
+      this.art = art; refresh();
+    }).catch(() => { if (this.pending === promise) this.pending = null; });
+  }
+  paint(frame) {
+    if (frame === this.frame) return;
+    drawFrame(this.g,this.scene,this.art,this.particles,this.fog,frame);
+    this.frame = frame;
+  }
+}
+customElements.define('profile-scene', ProfileScene);
