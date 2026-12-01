@@ -1112,7 +1112,8 @@ import * as cfg from './config.js';
 const firebaseConfig = cfg.firebaseConfig;
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, deleteUser, confirmPasswordReset, verifyPasswordResetCode, applyActionCode } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, addDoc, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, getCountFromServer, runTransaction, updateDoc, query, where, orderBy, limit, limitToLast, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, addDoc, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, getCountFromServer, runTransaction, updateDoc, query, where, orderBy, limit, startAfter, limitToLast, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {boardIndex, forumGlyph, masthead, postExtras, watchForumBanner} from './forum-ui.js';
 
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
 const $ = s => document.querySelector(s);
@@ -2304,9 +2305,9 @@ const getProfile = async (uid, fresh) => {
   let p = null; try { const d = await getDoc(doc(db, 'users', uid)); p = d.exists() ? d.data() : null; } catch {}
   profCache.set(uid, p); return p;
 };
-const avatarHtml = (p, sm) => {
+const avatarHtml = (p, sm, fallback) => {
   const f = FRAMES.some(([k]) => k === p?.frame) ? p.frame : 'none';
-  const img = p && typeof p.avatar === 'string' && JPEG.test(p.avatar) ? `<img class="av" alt="" src="${p.avatar}">` : `<div class="av">${sprite('ghost', sm ? 26 : 56)}</div>`;
+  const img = p && typeof p.avatar === 'string' && JPEG.test(p.avatar) ? `<img class="av" alt="" src="${p.avatar}">` : `<div class="av">${fallback || sprite('ghost', sm ? 26 : 56)}</div>`;
   return `<span class="fr fr-${f}${sm ? ' sm' : ''}"><div>${img}</div></span>`;
 };
 const profileCard = (p, fallbackName, opt = {}) => {
@@ -2713,51 +2714,74 @@ const FTAGS = [
 ];
 const ftag = k => FTAGS.find(([x]) => x === k) || FTAGS[0];
 const forumTag = k => { const [, label, color] = ftag(k); return `<span class="forum-tag" style="--board-tint:${color}">${esc(label)}</span>`; };
-const forumState = (icon, title, copy, action = '') => `<div class="forum-state"><span class="forum-icon">${sprite(icon, 24)}</span><div><strong>${title}</strong>${copy ? `<p>${copy}</p>` : ''}</div>${action}</div>`;
+const forumState = (icon, title, copy, action = '') => `<div class="forum-state"><span class="forum-icon">${forumGlyph(icon, 24)}</span><div><strong>${title}</strong>${copy ? `<p>${copy}</p>` : ''}</div>${action}</div>`;
 const forumStateRow = (...args) => `<tr><td class="forum-state-cell" colspan="3">${forumState(...args)}</td></tr>`;
 const forumTime = ts => ts?.toDate ? `<time datetime="${ts.toDate().toISOString()}" title="${esc(fmt(ts))}">${esc(ago(ts))}</time>` : '<span>—</span>';
 const ago = ts => { const d = ts?.toDate ? ts.toDate() : null; if (!d) return 'just now'; const s0 = (Date.now() - d) / 1000;
   return s0 < 60 ? 'just now' : s0 < 3600 ? `${Math.floor(s0 / 60)}m ago` : s0 < 86400 ? `${Math.floor(s0 / 3600)}h ago` : s0 < 604800 ? `${Math.floor(s0 / 86400)}d ago` : d.toLocaleDateString(); };
 const FPAGE = 20;
 let threads = [], fState = {tag: '', q: '', sort: 'new'}, fShown = FPAGE, fTok = 0;
-const replyCounts = new Map(), countPending = new Map(), drafts = new Map();
+const replyCounts = new Map(), drafts = new Map();
 // "> quoted line" renders as a quote block; everything else stays plain escaped text
 const fBody = s => { let out = ''; for (const l of esc(s).split('\n')) out += l.startsWith('&gt; ') ? `<span class="pq">${l.slice(5)}</span>` : l + '\n'; return out.replace(/\n$/, ''); };
 const askYes = (title, text, yes) => new Promise(res => {
   sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><button class="b" id="cy">${esc(yes)}</button><button class="b s" id="cn">Cancel</button>`);
   $('#cy').onclick = () => { closeSheet(); res(true); }; $('#cn').onclick = () => { closeSheet(); res(false); }; });
-// fetch missing reply counts in small batches; a stale token stops the work when the user leaves the list
-async function loadCounts(tok, ids) {
-  const todo = ids.filter(id => !replyCounts.has(id));
-  for (let i = 0; i < todo.length; i += 20) {
-    const part = todo.slice(i, i + 20);
-    await Promise.all(part.map(id => {
-      if (replyCounts.has(id)) return;
-      if (!countPending.has(id)) {
-        const request = getCountFromServer(collection(db, `threads/${id}/posts`))
-          .then(c => replyCounts.set(id, c.data().count)).catch(() => {}).finally(() => countPending.delete(id));
-        countPending.set(id, request);
-      }
-      return countPending.get(id);
-    }));
-    if (tok !== fTok) return false;
-    part.forEach(id => { const b = document.querySelector(`[data-rc="${CSS.escape(id)}"]`); if (b && replyCounts.has(id)) b.textContent = replyCounts.get(id); });
+// A page cursor also disambiguates posts with the same server timestamp.
+async function* forumPages(ref, tok) {
+  let cursor;
+  while (tok === fTok && $('#forum').classList.contains('on')) {
+    const page = await getDocs(query(ref, orderBy('createdAt', 'desc'), ...(cursor ? [startAfter(cursor)] : []), limit(100)));
+    if (tok !== fTok || !$('#forum').classList.contains('on')) return;
+    yield page.docs.map(d => ({...d.data(), id: d.id})).filter(p => okItem(p.authorID, p.id));
+    if (page.size < 100) return;
+    cursor = page.docs[page.size-1];
   }
-  return tok === fTok;
+}
+async function forumActivity(t, tok) {
+  const ref = collection(db, 'threads', t.id, 'posts');
+  if (blocked.size || hidden.size) {
+    let count = 0, last;
+    for await (const page of forumPages(ref, tok)) { count += page.length; last ??= page[0]; }
+    return {count, last: last || t};
+  }
+  const total = (await getCountFromServer(ref)).data().count;
+  if (!total) return {count: 0, last: t};
+  const newest = await getDocs(query(ref, orderBy('createdAt', 'desc'), limit(1)));
+  return {count: total, last: newest.docs[0]?.data() || t};
+}
+async function readPostExtras(prefix) {
+  const url = $('#'+prefix+'-url').value.trim(), signature = $('#'+prefix+'-sig').value.trim();
+  const memberSince = $('#'+prefix+'-joined').checked && user?.metadata?.creationTime
+    ? new Date(user.metadata.creationTime).toISOString().slice(0,10) : '';
+  if (url && !safeUrl(url)) { $('#'+prefix+'-url').focus(); throw Error('Use an HTTPS attachment link.'); }
+  const file = $('#'+prefix+'-image').files[0];
+  let photo;
+  if (file) {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 8*1024*1024) throw Error('Choose a JPG, PNG or WebP under 8 MB.');
+    try { photo = await resize(file); } catch { throw Error('Could not read the image.'); }
+    if (photo.length > 300000) throw Error('Choose a smaller image.');
+  }
+  return {...(photo ? {attachmentImage:photo} : {}), ...(url ? {attachmentUrl:url} : {}), ...(signature ? {signature} : {}), ...(memberSince ? {memberSince} : {})};
 }
 function newThreadSheet() {
   if (!canPost()) return;
-  sheet(`<div class="forum-compose"><h3>${sprite('pencil', 24)} New thread</h3><label class="lbl" for="tg">Board</label><select id="tg">${FTAGS.map(([k, label]) => `<option value="${k}"${k === (fState.tag || 'general') ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
+  sheet(`<div class="forum-compose"><h3>${forumGlyph('pencil', 24)} New thread</h3><label class="lbl" for="tg">Board</label><select id="tg">${FTAGS.map(([k, label]) => `<option value="${k}"${k === (fState.tag || 'general') ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
     <label class="lbl" for="t">Topic</label><input id="t" maxlength="100" placeholder="e.g. Strange lights over Spruce Knob last night">
     <label class="lbl" for="b">Message</label><textarea id="b" maxlength="2000" placeholder="What happened, where, when…"></textarea>
-    <p class="meta">Start a line with “&gt; ” to quote.</p>
-    <p class="err" id="e" role="status"></p><div class="acts"><button class="b" id="go">${sprite('doc', 12)} Post thread</button><button class="b s" id="cx">Cancel</button></div></div>`);
+    ${postExtras('op')}<p class="meta">Start a line with “&gt; ” to quote.</p>
+    <p class="err" id="e" role="status"></p><div class="acts"><button class="b" id="go">${forumGlyph('doc', 12)} Post thread</button><button class="b s" id="cx">Cancel</button></div></div>`);
   $('#cx').onclick = closeSheet;
   $('#go').onclick = async () => { const t = $('#t').value.trim(); if (t.length < 3) { $('#e').textContent = 'Topic is too short.'; return; }
-    $('#go').disabled = true;
-    try { const ref = await addDoc(collection(db, 'threads'), {title: t, body: $('#b').value.trim().slice(0, 2000), tag: $('#tg').value, authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp()});
+    const submit = $('#go'), err = $('#e'), body = $('#b').value.trim().slice(0,2000), tag = $('#tg').value;
+    submit.disabled = true;
+    let extras;
+    try { extras = await readPostExtras('op'); } catch (e) { err.textContent = e.message; submit.disabled = false; return; }
+    if (!submit.isConnected || !$('#sheet').classList.contains('open')) return;
+    try { const ref = await addDoc(collection(db, 'threads'), {title: t, body, tag, authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp(), ...extras});
+      if (!submit.isConnected || !$('#sheet').classList.contains('open')) return;
       closeSheet(); sfx('success'); replyCounts.set(ref.id, 0); const g = await getDoc(ref); openThread({id: ref.id, ...g.data()}); }
-    catch { $('#e').textContent = 'Could not post.'; $('#go').disabled = false; } };
+    catch { err.textContent = 'Could not post.'; submit.disabled = false; } };
 }
 function drawThreadList() {
   const tl = $('#tl'); if (!tl) return;
@@ -2779,7 +2803,7 @@ function drawThreadList() {
   tl.innerHTML = shown.map(t => {
     const isNew = t.createdAt?.toDate && Date.now() - t.createdAt.toDate() < 864e5;
     const date = forumTime(t.createdAt);
-    return `<tr class="forum-entry"><td><div class="forum-entry-main"><span class="forum-icon">${sprite('doc', 24)}</span>
+    return `<tr class="forum-entry"><td><div class="forum-entry-main"><span class="forum-icon">${forumGlyph('doc', 24)}</span>
       <div class="forum-entry-text"><button class="forum-entry-title" data-thread="${esc(t.id)}">${esc(t.title)}</button>${isNew ? ' <span class="badge">NEW</span>' : ''}
       <div class="forum-entry-meta">${forumTag(t.tag)}${plink(t.authorID, t.authorName || 'User')}<span class="forum-compact-date">${date}</span></div></div></div></td>
       <td class="forum-replies" data-rc="${esc(t.id)}">${replyCounts.get(t.id) ?? '—'}</td><td class="forum-date">${date}</td></tr>`;
@@ -2788,49 +2812,51 @@ function drawThreadList() {
   $('#fbottom').textContent = `Showing ${shown.length} of ${list.length}`;
   more.hidden = remaining === 0;
   more.textContent = `Show more (${remaining})`;
-  loadCounts(fTok, shown.map(t => t.id));
 }
 async function forumList() {
   const tok = ++fTok; fShown = FPAGE;
   const el = $('#forum');
-  const boards = [['', 'All threads', '#aab8c5', 'people', 'Browse every board'], ...FTAGS];
-  el.innerHTML = `<div class="forum-shell">
-    <header class="forum-window forum-hero"><div><h2>Campfire Talk</h2><p>Share sightings, plan expeditions and swap local legends.</p></div><button class="b" id="nt">${sprite('plus', 12)} New thread</button></header>
-    <div class="forum-layout">
-      <nav class="forum-window" aria-labelledby="fboards"><div class="forum-strip">${sprite('scroll', 12)}<h3 id="fboards">Boards</h3></div>
-        <div class="forum-boards" id="ftg">${boards.map(([k, label, color, icon, desc]) => `<button class="forum-board" data-t="${k}" aria-pressed="${fState.tag === k}" style="--board-tint:${color}">
-          <span class="forum-icon">${sprite(icon, 24)}</span><span><b>${esc(label)}</b><small>${esc(desc)}</small></span><span data-board-count="${k}">—</span></button>`).join('')}</div>
-      </nav>
-      <section class="forum-window" aria-labelledby="fboard"><div class="forum-strip">${sprite('chat', 12)}<h3 id="fboard">${fState.tag ? esc(ftag(fState.tag)[1]) : 'All threads'}</h3><span id="fcount" role="status"></span></div>
-        <div class="forum-tools"><label class="forum-search">${sprite('searchPx', 12)}<input type="search" id="fq" placeholder="Search threads…" aria-label="Search threads" value="${esc(fState.q)}"></label>
+  el.innerHTML = `<div class="forum-shell">${masthead}${boardIndex(FTAGS, fState.tag)}
+      <section class="forum-window bbs-topics" aria-labelledby="fboard"><div class="forum-strip">${forumGlyph('chat')}<h3 id="fboard" tabindex="-1">${fState.tag ? esc(ftag(fState.tag)[1]) : 'All threads'}</h3><span id="fcount" role="status"></span></div>
+        <div class="forum-tools"><label class="forum-search">${forumGlyph('searchPx', 12)}<input type="search" id="fq" placeholder="Search threads…" aria-label="Search threads" value="${esc(fState.q)}"></label>
           <select id="fs" aria-label="Sort threads"><option value="new">Newest</option><option value="replies">Most replies</option><option value="open">Unanswered</option></select></div>
         <table class="forum-table" aria-labelledby="fboard"><thead><tr><th scope="col">Topic</th><th scope="col">Replies</th><th scope="col">Posted</th></tr></thead><tbody id="tl">${forumStateRow('hourglass', 'Loading threads', '')}</tbody></table>
         <footer class="forum-bottom"><span id="fbottom"></span><button class="b s" id="fmore" hidden></button></footer>
       </section>
-    </div></div>`;
+    <footer class="forum-window bbs-stats"><div class="forum-strip">${forumGlyph('people')}<h3>Forum statistics</h3></div><p id="board-stats" role="status">Loading board activity…</p></footer></div>`;
+  watchForumBanner($('.forum-hero'));
   $('#nt').onclick = newThreadSheet;
   el.scrollTop = 0;
   $('#fs').value = fState.sort;
-  let loaded = false;
+  let loaded = false, summariesReady = false;
   $('#fmore').onclick = () => { fShown += FPAGE; drawThreadList(); };
   let qT; $('#fq').oninput = e => { clearTimeout(qT); fState.q = e.target.value.trim().toLowerCase(); qT = setTimeout(() => { if (!loaded || tok !== fTok) return; fShown = FPAGE; renderSorted(); }, 200); };
   // sorting by replies or unanswered needs the count of every loaded thread, not only the visible ones
   const renderSorted = async () => {
-    if (fState.sort !== 'new' && threads.some(t => !replyCounts.has(t.id))) {
+    if (fState.sort !== 'new' && !summariesReady) {
       $('#tl').innerHTML = forumStateRow('hourglass', 'Loading reply counts', '');
       $('#fbottom').textContent = ''; $('#fmore').hidden = true; $('#fcount').textContent = '';
-      if (!await loadCounts(tok, threads.map(t => t.id))) return;
+      return;
     }
     drawThreadList();
   };
   $('#fs').onchange = e => { fState.sort = e.target.value; fShown = FPAGE; if (loaded) renderSorted(); };
-  $('#ftg').onclick = e => {
-    const c = e.target.closest('[data-t]'); if (!c) return;
-    fState.tag = c.dataset.t; fShown = FPAGE;
+  function chooseBoard(key) {
+    fState.tag = key; fShown = FPAGE;
     $('#fboard').textContent = fState.tag ? ftag(fState.tag)[1] : 'All threads';
-    $('#ftg').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+    el.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.t === key)));
     if (loaded) renderSorted();
+    $('#fboard').focus(); $('#fboard').scrollIntoView({block:'center'});
+  }
+  $('#ftg').onclick = e => {
+    const last = e.target.closest('[data-last-thread]');
+    if (last) return openThread(threads.find(t => t.id === last.dataset.lastThread));
+    const b = e.target.closest('[data-t]'); if (b) chooseBoard(b.dataset.t);
   };
+  $('#fall').onclick = () => chooseBoard('');
+  $('#findex').onclick = () => { el.scrollTop = 0; $('#ftg button').focus({preventScroll:true}); };
+  $('#fsearch').onclick = () => $('#fq').focus();
+  $('#funanswered').onclick = () => { fState.sort = $('#fs').value = 'open'; chooseBoard(''); };
   $('#tl').onclick = e => {
     const target = e.target.closest('button');
     if (!target) return;
@@ -2841,27 +2867,62 @@ async function forumList() {
     } else if (target.dataset.thread) openThread(threads.find(t => t.id === target.dataset.thread));
   };
   try {
-    const snap = await getDocs(query(collection(db, 'threads'), orderBy('createdAt', 'desc'), limit(100)));
+    const visibleThreads = [];
+    for await (const page of forumPages(collection(db, 'threads'), tok)) visibleThreads.push(...page);
     if (tok !== fTok) return;
-    threads = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(t => okItem(t.authorID, t.id));
+    threads = visibleThreads; replyCounts.clear();
     loaded = true;
-    const totals = new Map(boards.map(([key]) => [key, 0]));
-    for (const t of threads) {
-      const key = ftag(t.tag)[0];
-      totals.set(key, totals.get(key) + 1);
-    }
-    totals.set('', threads.length);
-    $('#ftg').querySelectorAll('[data-board-count]').forEach(n => n.textContent = totals.get(n.dataset.boardCount));
+    const boards = new Map(FTAGS.map(([k]) => [k, {topics:0, posts:0, latest:null, complete:true}]));
+    for (const t of threads) boards.get(ftag(t.tag)[0]).topics++;
+    el.querySelectorAll('[data-board-count]').forEach(n => n.textContent = boards.get(n.dataset.boardCount).topics);
     renderSorted();
-  } catch { const tl = $('#tl'); if (tl && tok === fTok) tl.innerHTML = forumStateRow('warn', 'Could not load threads', 'Check your connection and try again.', '<button class="b s" id="fretry">Retry</button>'); }
+    for (let i=0; i<threads.length; i+=6) {
+      if (tok !== fTok || !el.classList.contains('on')) return;
+      await Promise.all(threads.slice(i,i+6).map(async t => {
+        const board = boards.get(ftag(t.tag)[0]);
+        try {
+          const {count,last} = await forumActivity(t,tok);
+          if (tok !== fTok) return;
+          replyCounts.set(t.id,count); board.posts += count+1;
+          if (!board.latest || last.createdAt?.toMillis?.() > board.latest.at?.toMillis?.()) board.latest = {topic:t, at:last.createdAt, by:last.authorName};
+        } catch { board.complete = false; }
+      }));
+    }
+    if (tok !== fTok) return;
+    let postTotal = 0;
+    for (const [k,b] of boards) {
+      postTotal += b.posts;
+      el.querySelector(`[data-board-posts="${k}"]`).textContent = b.complete ? b.posts : '—';
+      const cell = el.querySelector(`[data-board-last="${k}"]`);
+      if (!b.complete) cell.textContent = 'Unavailable';
+      else if (!b.latest) cell.textContent = 'No posts yet';
+      else cell.innerHTML = `<button data-last-thread="${esc(b.latest.topic.id)}">${esc(b.latest.topic.title)}</button><small>${forumTime(b.latest.at)} · ${esc(b.latest.by || 'User')}</small>`;
+    }
+    const complete = [...boards.values()].every(b => b.complete);
+    const postLabel = postTotal === 1 ? 'post' : 'posts';
+    $('#board-stats').textContent = `${FTAGS.length} boards · ${threads.length} ${threads.length === 1 ? 'topic' : 'topics'} · ${complete ? postTotal+' '+postLabel : 'Post count unavailable'}`;
+    summariesReady = true;
+    renderSorted();
+  } catch { const tl = $('#tl'); if (tl && tok === fTok) { $('#board-stats').textContent = 'Statistics unavailable'; tl.innerHTML = forumStateRow('warn', 'Could not load threads', 'Check your connection and try again.', '<button class="b s" id="fretry">Retry</button>'); } }
 }
 const postActions = (p, kind, i) => (kind === 'post' && user ? `<button class="lnk" data-a="quo" data-i="${i}">Quote</button>` : '') + (user && (user.uid === p.authorID || isAdmin())
   ? `<button class="lnk red" data-a="del" data-id="${esc(p.id)}">Delete</button>`
   : `<button class="lnk" data-a="rep" data-id="${esc(p.id)}">Report</button>${kind === 'post' ? `<button class="lnk" data-a="blk" data-u="${esc(p.authorID)}">Block user</button>` : ''}`);
-const forumPost = (p, profile, text, n, author, actions) => `<article class="forum-window forum-post">
+const forumPost = (p, profile, text, n, author, actions) => {
+  const attachment = typeof p.attachmentUrl === 'string' && safeUrl(p.attachmentUrl);
+  const joined = /^\d{4}-\d{2}-\d{2}$/.test(p.memberSince) ? p.memberSince :
+    p.authorID === user?.uid && user.metadata.creationTime ? new Date(user.metadata.creationTime).toLocaleDateString() : '';
+  return `<article class="forum-window forum-post">
   <header class="forum-strip"><span>${n ? '#' + n : 'Original post'}</span>${forumTime(p.createdAt)}</header>
-  <div class="forum-post-grid"><div class="forum-author">${avatarHtml(profile, false)}<b>${plink(p.authorID, p.authorName || 'User')}</b>${author ? '<span class="forum-tag" style="--board-tint:var(--sag)">Thread author</span>' : ''}</div>
-  <div class="forum-message"><p class="pbody2">${fBody(text || '')}</p><div class="acts">${actions}</div></div></div></article>`;
+  <div class="forum-post-grid"><aside class="forum-author"><b>${plink(p.authorID, p.authorName || 'User')}</b>${avatarHtml(profile, false,forumGlyph('ghost',36))}
+    <span class="bbs-rank">${profile?.admin === true ? 'Administrator' : 'Member'}${author ? ' · Topic starter' : ''}</span>
+    ${joined ? `<small>Joined ${esc(joined)}</small>` : ''}<small data-author-total="${esc(p.authorID)}"></small><small data-author-status="${esc(p.authorID)}"></small></aside>
+  <div class="forum-message"><p class="pbody2">${fBody(text || '')}</p>
+    ${typeof p.attachmentImage === 'string' && p.attachmentImage.length <= 300000 && JPEG.test(p.attachmentImage) ? `<img class="bbs-photo" loading="lazy" alt="Image attached by ${esc(p.authorName || 'member')}" src="${p.attachmentImage}">` : ''}
+    ${attachment ? `<a class="bbs-attachment" href="${esc(attachment)}" target="_blank" rel="noopener noreferrer ugc">${forumGlyph('link')} Attachment · ${esc(new URL(attachment).hostname)}</a>` : ''}
+    ${typeof p.signature === 'string' && p.signature.trim() ? `<p class="bbs-signature">${esc(p.signature.slice(0,160))}</p>` : ''}
+    <div class="acts">${actions}${p.authorID ? `<a class="prof lnk" data-uid="${esc(p.authorID)}" href="#">Profile</a>` : ''}</div></div></div></article>`;
+};
 async function openThread(t) {
   if (!t) return;
   const tok = ++fTok;
@@ -2869,15 +2930,16 @@ async function openThread(t) {
   const op = await getProfile(t.authorID);
   if (tok !== fTok) return;
   const [, , color] = ftag(t.tag);
-  const actions = `<button class="lnk" id="gr">Reply</button>${mine ? '<button class="lnk red" id="dt">Delete thread</button>' : '<button class="lnk" id="rt">Report thread</button>'}`;
+  watchForumBanner(null);
+  const actions = `<button class="lnk" id="gr">Reply</button>${user && t.body ? '<button class="lnk" id="quote-op">Quote</button>' : ''}${mine ? '<button class="lnk red" id="dt">Delete thread</button>' : '<button class="lnk" id="rt">Report</button>'}`;
   el.innerHTML = `<div class="forum-shell"><nav class="forum-crumbs" aria-label="Forum navigation"><button class="b s" id="bk">← Back to threads</button><span aria-hidden="true">/</span>${forumTag(t.tag)}</nav>
     <header class="forum-window forum-topic" style="--board-tint:${color}"><h2 tabindex="-1">${esc(t.title)}</h2></header>
     ${forumPost(t, op, t.body, 0, true, actions)}
-    <div class="forum-strip forum-reply-heading">${sprite('chat', 12)}<h3 id="rh">Replies</h3></div>
+    <div class="forum-strip forum-reply-heading">${forumGlyph('chat', 12)}<h3 id="rh">Replies</h3></div>
     <div id="pl">${forumState('hourglass', 'Loading replies', '')}</div>
-    <section class="forum-window forum-reply" id="rbox"><div class="forum-strip">${sprite('pencil', 12)}<h3 id="rp-title">Write a reply</h3></div><div class="pad">
+    <section class="forum-window forum-reply" id="rbox"><div class="forum-strip">${forumGlyph('pencil', 12)}<h3 id="rp-title">Write a reply</h3></div><div class="pad">
       <textarea id="rp" aria-labelledby="rp-title" maxlength="2000" placeholder="${user ? 'Share what you know…  (Ctrl+Enter to send)' : 'Sign in to reply'}"></textarea>
-      <div class="fl"><span class="meta grow" id="rc">0 / 2000</span><button class="b" id="sd">${sprite('mail', 12)} Send reply</button></div></div></section></div>`;
+      ${postExtras('reply')}<div class="fl"><span class="meta grow" id="rc">0 / 2000</span><button class="b" id="sd">${forumGlyph('mail')} Send reply</button></div></div></section></div>`;
   el.scrollTop = 0;
   el.querySelector('.forum-topic h2').focus({preventScroll: true});
   const rp = $('#rp'), count = () => { $('#rc').textContent = `${rp.value.length} / 2000`; };
@@ -2886,6 +2948,12 @@ async function openThread(t) {
   rp.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('#sd').click(); };
   $('#bk').onclick = forumList;
   $('#gr').onclick = () => { $('#rbox').scrollIntoView({behavior: 'smooth', block: 'center'}); rp.focus(); };
+  function quotePost(name, text) {
+    const q = text.split('\n').filter(l => !l.startsWith('> ')).join(' ').trim().slice(0,200);
+    rp.value = `${rp.value ? rp.value.trimEnd()+'\n\n' : ''}> ${name || 'User'}: ${q}\n\n`.slice(0,2000);
+    drafts.set(t.id,rp.value); count(); $('#gr').click();
+  }
+  if ($('#quote-op')) $('#quote-op').onclick = () => quotePost(t.authorName,t.body);
   if (mine) $('#dt').onclick = async () => {
     if (!(await askYes('Delete thread?', 'The thread will be removed for everyone. This cannot be undone.', 'Delete'))) return;
     try {
@@ -2900,16 +2968,31 @@ async function openThread(t) {
     if (tok !== fTok) return;
     posts = snap.docs.map(d => ({id: d.id, ...d.data()})).filter(p => okItem(p.authorID, p.id));
     replyCounts.set(t.id, snap.size);
-    const profs = await Promise.all(posts.map(p => getProfile(p.authorID)));
+    const authors = [...new Set([t.authorID,...posts.map(p => p.authorID)])];
+    const profiles = new Map(await Promise.all(authors.map(async id => [id,await getProfile(id)])));
     if (tok !== fTok) return;
     $('#rh').textContent = `${snap.size} ${snap.size === 1 ? 'reply' : 'replies'}` + (snap.size >= 500 ? ' (showing the first 500)' : '');
-    $('#pl').innerHTML = posts.length ? posts.map((p, i) => forumPost(p, profs[i], p.text, i + 1, p.authorID === t.authorID, postActions(p, 'post', i))).join('')
+    $('#pl').innerHTML = posts.length ? posts.map((p, i) => forumPost(p, profiles.get(p.authorID), p.text, i + 1, p.authorID === t.authorID, postActions(p, 'post', i) + '<button class="lnk" data-a="reply">Reply</button>')).join('')
       : forumState('chat', 'No replies yet', 'Add a reply below to join the discussion.');
+    const totals = new Map([[t.authorID,1]]);
+    for (const p of posts) totals.set(p.authorID,(totals.get(p.authorID)||0)+1);
+    el.querySelectorAll('[data-author-total]').forEach(n => n.textContent = 'Posts shown here: '+totals.get(n.dataset.authorTotal));
+    for (let i=0;i<authors.length;i+=6) {
+      if (tok !== fTok) return;
+      await Promise.all(authors.slice(i,i+6).map(async id => {
+        const pr = await presenceOf(id);
+        if (tok !== fTok || !pr?.t) return;
+        const online = isOnline(pr);
+        el.querySelectorAll(`[data-author-status="${CSS.escape(id)}"]`).forEach(n => {
+          n.dataset.online = String(online); n.textContent = online ? 'Online' : 'Offline';
+        });
+      }));
+    }
   };
   $('#pl').onclick = async e => { const b = e.target.closest('button[data-a]'); if (!b) return;
     try {
-      if (b.dataset.a === 'quo') { const p = posts[+b.dataset.i]; if (!p) return; const q = p.text.split('\n').filter(l => !l.startsWith('> ')).join(' ').trim().slice(0, 200);
-        rp.value = `${rp.value ? rp.value.replace(/\s*$/, '\n\n') : ''}> ${p.authorName || 'User'}: ${q}\n\n`.slice(0, 2000); drafts.set(t.id, rp.value); count(); $('#rbox').scrollIntoView({behavior: 'smooth', block: 'center'}); rp.focus(); }
+      if (b.dataset.a === 'reply') $('#gr').click();
+      if (b.dataset.a === 'quo') { const p = posts[+b.dataset.i]; if (p) quotePost(p.authorName,p.text); }
       if (b.dataset.a === 'del') { if (!(await askYes('Delete reply?', 'This reply will be removed.', 'Delete'))) return; await deleteDoc(doc(db, `threads/${t.id}/posts`, b.dataset.id)); await load(); }
       if (b.dataset.a === 'rep') { await report('post', b.dataset.id); await load(); }
       if (b.dataset.a === 'blk') { await block(b.dataset.u); await load(); }
@@ -2917,7 +3000,13 @@ async function openThread(t) {
   load().catch(() => { const pl = $('#pl'); if (pl && tok === fTok) pl.innerHTML = '<p class="err">Could not load replies.</p>'; });
   $('#sd').onclick = async () => { if (!canPost()) return; const x = rp.value.trim(); if (!x) return;
     $('#sd').disabled = true;
-    try { await addDoc(collection(db, `threads/${t.id}/posts`), {text: x.slice(0, 2000), authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp()}); rp.value = ''; drafts.delete(t.id); count(); await load(); sfx('success');
+    let extras;
+    const send = $('#sd');
+    try { extras = await readPostExtras('reply'); } catch (e) { toast(e.message); send.disabled = false; return; }
+    if (tok !== fTok) return;
+    try { await addDoc(collection(db, `threads/${t.id}/posts`), {text: x.slice(0, 2000), authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp(), ...extras}); drafts.delete(t.id);
+      if (tok !== fTok) return;
+      rp.value = ''; $('#reply-sig').value = ''; $('#reply-url').value = ''; $('#reply-image').value = ''; $('#reply-joined').checked = false; count(); await load(); sfx('success');
       $('#pl')?.lastElementChild?.scrollIntoView({behavior: 'smooth', block: 'center'}); }
     catch { toast('Could not post reply.'); }
     const sd = $('#sd'); if (sd) sd.disabled = false; };
