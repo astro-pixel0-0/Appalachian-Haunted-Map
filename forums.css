@@ -133,15 +133,6 @@
 .forum-entry-meta, .forum-date, .forum-state p { font-size: 14px; color: var(--label); }
 .forum-tag { display: inline-block; padding: 1px 5px; background: #162029; border-left: 2px solid var(--board-tint); font-size: 13px; }
 .forum-compact-date { display: none; }
-.forum-table tr.forum-entry { cursor: pointer; }
-.forum-table tr.forum-entry:hover td { background: #2a3540; }
-.forum-table tr.forum-entry:hover .forum-entry-title { color: #ffe8ac; }
-.forum-icon { display: inline-flex; align-items: center; }
-.forum-date small { display: block; color: var(--label); font-size: 13px; }
-.forum-strip .postnum a { color: #dce5eb; text-decoration: none; }
-.forum-strip .postnum a:hover { color: #ffe8ac; text-decoration: underline; }
-.forum-strip .jump { margin-left: auto; display: inline-flex; gap: 4px; }
-.forum-strip .jump .b { padding: 3px 8px; min-height: 24px; font-size: 13px; }
 .forum-crumbs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .forum-topic { padding: 12px; margin: 8px 0; border-left: 3px solid var(--board-tint); }
 .forum-topic h2 { margin: 0; color: var(--gold); font: 600 clamp(21px,3vw,30px)/1.2 var(--bbs-font); overflow-wrap: anywhere; }
