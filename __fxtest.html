@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><body>
+<script type="module">
+import {scenes, artURL} from 'http://localhost:8765/profile-scenes/catalog.js';
+import {drawFrame} from 'http://localhost:8765/profile-scenes/renderer.js';
+const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+window.cache = {};
+window.render = async (id, frame, fx, scale = 1) => {
+  const sc = scenes.get(id);
+  if (!cache[id]) cache[id] = await Promise.all(['distance','foreground','detail'].map(f => load(artURL(id, f))));
+  const c = document.createElement('canvas'); c.width = 960*scale; c.height = 360*scale;
+  const g = c.getContext('2d'); g.setTransform(scale,0,0,scale,0,0);
+  const saved = sc.fx; if (!fx) sc.fx = null;
+  // particles/fog as in the renderer are optional here: pass empty so we only compare effects
+  drawFrame(g, {...sc, motes: null, mist: null}, cache[id], [], null, frame, scale);
+  sc.fx = saved;
+  return c.toDataURL('image/png');
+};
+window.ids = [...scenes.keys()]; window.secs = id => scenes.get(id).seconds;
+window.ready = true;
+</script>
