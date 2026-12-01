@@ -47,8 +47,8 @@
 }
 .bbs-flame { position: absolute; left: 66.346154%; top: 17.307692%; width: 13.461538%; height: 63.461538%; overflow: hidden; }
 .bbs-flame i {
-  display: block; width: 1200%; height: 100%; background: url("./forum-art/fire-cycle.png") 0 0 / 100% 100% no-repeat;
-  animation: campfire-frames 1.8s steps(12,end) infinite paused;
+  display: block; width: 3600%; height: 100%; background: url("./forum-art/campfire-motion.webp") 0 0 / 100% 100% no-repeat;
+  animation: campfire-frames 2.25s steps(36,end) infinite paused;
 }
 .forum-hero.in-view:not(.tab-hidden) .bbs-flame i { animation-play-state: running; }
 @keyframes campfire-frames { to { transform: translateX(-100%); } }
