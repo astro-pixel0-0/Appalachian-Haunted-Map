@@ -1,4 +1,5 @@
 import {artURL, scenes} from './catalog.js';
+import {drawEffects} from './effects.js';
 
 const W = 960, H = 360, ART_FPS = 24, TAU = Math.PI * 2;
 const displayInterval = 1000 / 60;
@@ -140,12 +141,39 @@ function animateDetail(g, scene, image, angle, scale) {
   g.globalAlpha = 1;
 }
 
+// Gentle wind and water motion on parts of the distance plane. The plane is drawn whole first, then each region is
+// painted again with its rows nudged sideways (foliage, moss, crops) or the whole block lifted and lowered (a boat).
+// Offsets are sums of whole-number cycles per loop, so a scene still repeats without a seam.
+function warpRegions(g, img, regions, a, scale) {
+  for (const r of regions) {
+    const ph = r.ph || 0;
+    if (r.t === 'bob') {
+      const dy = snap(r.amp * Math.sin(a * r.cycles + ph), scale), dx = snap((r.sway || 0) * Math.sin(a * r.cycles + ph + 1.3), scale);
+      g.drawImage(img, r.x, r.y, r.w, r.h, r.x + dx, r.y + dy, r.w, r.h);
+      continue;
+    }
+    const step = r.step || 2, q = r.w / 4;
+    for (let row = r.y; row < r.y + r.h; row += step) {
+      const t = (row - r.y) / r.h, hh = Math.min(step, r.y + r.h - row);
+      // 'hang' grows toward the free end (moss, hanging leaves); the default is strongest in the middle
+      const env = r.env === 'hang' ? Math.min(1, t * 1.4) * (t > .8 ? (1 - t) / .2 : 1) : Math.sin(Math.PI * t) ** .6;
+      const sway = r.amp * env * (Math.sin(a * r.cycles + row * (r.k ?? .06) + ph) + .35 * Math.sin(a * (2 * r.cycles + 1) - row * .11 + ph));
+      // the outer quarters move less, so the edges of a region do not tear away from their neighbours
+      for (const [x0, x1, w] of [[r.x, r.x + q, .4], [r.x + q, r.x + 3 * q, 1], [r.x + 3 * q, r.x + r.w, .4]]) {
+        g.drawImage(img, x0, row, x1 - x0, hh, x0 + snap(sway * w, scale), row, x1 - x0, hh);
+      }
+    }
+  }
+}
+
 export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
   const total = scene.seconds * ART_FPS;
   const phase = (frame % total) / total, a = phase * TAU;
+  const fx = {g, scale, phase, f: frame % total, total};
   g.save();
   g.imageSmoothingEnabled = false;
   g.drawImage(art[0],0,0);
+  if (scene.warp) warpRegions(g, art[0], scene.warp, a, scale);
   animateDetail(g,scene,art[2],a,scale);
   if (fog) {
     const offset = snap(phase*256,scale);
@@ -162,8 +190,10 @@ export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
     }
     g.globalAlpha = 1;
   }
+  drawEffects(fx, scene.fx, 'back');
   g.drawImage(art[1],0,0);
   atmosphere(g, scene, particles, phase, scale);
+  drawEffects(fx, scene.fx, 'front');
   g.restore();
 }
 
