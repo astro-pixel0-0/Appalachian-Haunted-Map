@@ -109,7 +109,7 @@ function atmosphere(g, scene, particles, phase, scale) {
   g.globalAlpha = 1;
 }
 
-function animateDetail(g, scene, image, angle, farX, scale) {
+function animateDetail(g, scene, image, angle, scale) {
   const [kind, x, y] = scene.detail;
   const wave = (harmonic, offset = 0) => (1 + Math.sin(angle*harmonic + offset)) / 2;
   if (kind === 'water') {
@@ -119,7 +119,7 @@ function animateDetail(g, scene, image, angle, farX, scale) {
       const ripple = Math.sin(angle*5 - row*.23);
       const shift = snap((.6+1.6*depth)*swell + (.3+.5*depth)*ripple, scale);
       const height = Math.min(3,image.height-row);
-      g.drawImage(image,0,row,image.width,height,x+farX+shift,y+row,image.width,height);
+      g.drawImage(image,0,row,image.width,height,x+shift,y+row,image.width,height);
     }
     return;
   }
@@ -136,29 +136,17 @@ function animateDetail(g, scene, image, angle, farX, scale) {
     default: strength = .16+.43*wave(2)+.17*wave(5);
   }
   g.globalAlpha = strength;
-  g.drawImage(image,x+farX+snap(dx,scale),y+snap(dy,scale));
+  g.drawImage(image,x+snap(dx,scale),y+snap(dy,scale));
   g.globalAlpha = 1;
-}
-
-function drawPlane(g, image, x, y) {
-  g.drawImage(image,x,y);
-  // Extend the edge pixels into the few columns revealed by the camera.
-  const edge = x > 0 ? 0 : W-1, left = x > 0 ? 0 : W+x;
-  if (x) g.drawImage(image,edge,0,1,H,left,y,Math.abs(x),H);
-  if (y < 0) {
-    g.drawImage(image,0,H-1,W,1,x,H+y,W,-y);
-    if (x) g.drawImage(image,edge,H-1,1,1,left,H+y,Math.abs(x),-y);
-  }
 }
 
 export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
   const total = scene.seconds * ART_FPS;
   const phase = (frame % total) / total, a = phase * TAU;
-  const drift = Math.sin(a), farX = snap(drift*3,scale), nearX = snap(drift*8,scale);
   g.save();
   g.imageSmoothingEnabled = false;
-  drawPlane(g,art[0],farX,0);
-  animateDetail(g,scene,art[2],a,farX,scale);
+  g.drawImage(art[0],0,0);
+  animateDetail(g,scene,art[2],a,scale);
   if (fog) {
     const offset = snap(phase*256,scale);
     const height = scene.mist[0] + snap(1.5*Math.sin(a*2),scale);
@@ -170,11 +158,11 @@ export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
     g.fillStyle = color;
     for (const [radius,alpha] of [[4,.15],[2,.35],[1,.9]]) {
       g.globalAlpha = alpha*brightness;
-      g.fillRect(x+farX-radius,y-radius,radius*2+1,radius*2+1);
+      g.fillRect(x-radius,y-radius,radius*2+1,radius*2+1);
     }
     g.globalAlpha = 1;
   }
-  drawPlane(g,art[1],nearX,snap(1.5*(Math.cos(a)-1),scale));
+  g.drawImage(art[1],0,0);
   atmosphere(g, scene, particles, phase, scale);
   g.restore();
 }
@@ -251,8 +239,7 @@ export class ProfileScene extends HTMLElement {
   }
   resize(width, height) {
     if (!this.g || !width || !height) return;
-    // Match object-fit: cover, allocating only the visible crop. Enlarged art
-    // can move by half a source pixel while still landing on whole raster pixels.
+    // Match object-fit: cover, allocating only the visible crop.
     const cover = Math.max(width/W, height/H);
     const density = cover * window.devicePixelRatio;
     const scale = density > 1.25 ? 2 : density <= .5 ? .5 : 1;
