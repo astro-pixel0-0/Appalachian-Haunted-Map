@@ -7,8 +7,12 @@ export function wallpaperName(id, patterns) {
 
 export function mountWallpaper(element, id) {
   const own = element.id === 'profile';
-  if (own && element.previousElementSibling?.classList.contains('scene-wall')) element.previousElementSibling.remove();
   const guestFrame = element.parentElement?.closest('.scene-guest-frame');
+  const existing = own ? element.previousElementSibling : guestFrame?.firstElementChild;
+  if (existing?.classList.contains('scene-wall')) {
+    if (scenes.has(id) && existing.getAttribute('scene') === id) return true;
+    existing.remove();
+  }
   if (guestFrame && element.classList.contains('pcard')) guestFrame.replaceWith(element);
   element.classList.remove('has-scene');
   if (!scenes.has(id)) return false;
@@ -72,7 +76,7 @@ export function chooseWallpaper({current, patterns, patternURL, applyPattern, on
       screen.style.animationPlayState = motion.checked ? 'running' : 'paused';
     }
     get('.wall-name').textContent = wallpaperName(id,patterns);
-    get('.wall-spec').textContent = scene ? '960 × 360  ·  24 FPS  ·  '+scene.seconds+' s loop' : '48 × 48  ·  Tiled pattern';
+    get('.wall-spec').textContent = scene ? '960 × 360  ·  '+scene.seconds+' s loop' : '48 × 48  ·  Tiled pattern';
   }
   function populate() {
     for (const button of dialog.querySelectorAll('[data-collection]')) {
