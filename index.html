@@ -2721,9 +2721,9 @@ const ago = ts => { const d = ts?.toDate ? ts.toDate() : null; if (!d) return 'j
   return s0 < 60 ? 'just now' : s0 < 3600 ? `${Math.floor(s0 / 60)}m ago` : s0 < 86400 ? `${Math.floor(s0 / 3600)}h ago` : s0 < 604800 ? `${Math.floor(s0 / 86400)}d ago` : d.toLocaleDateString(); };
 const FPAGE = 20;
 let threads = [], fState = {tag: '', q: '', sort: 'new'}, fShown = FPAGE, fTok = 0;
-const replyCounts = new Map(), drafts = new Map();
+const replyCounts = new Map(), lastActivity = new Map(), drafts = new Map();
 // "> quoted line" renders as a quote block; everything else stays plain escaped text
-const fBody = s => { let out = ''; for (const l of esc(s).split('\n')) out += l.startsWith('&gt; ') ? `<span class="pq">${l.slice(5)}</span>` : l + '\n'; return out.replace(/\n$/, ''); };
+const fBody = s => { let out = '', q = ''; const flush = () => { if (q) { out += `<div class="pq">${q}</div>`; q = ''; } }; for (const l of esc(s).split('\n')) { if (l.startsWith('&gt; ')) { if (q) q += '<br>'; q += l.slice(5); } else { flush(); out += l + '\n'; } } flush(); return out.replace(/\n$/, ''); };
 const askYes = (title, text, yes) => new Promise(res => {
   sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><button class="b" id="cy">${esc(yes)}</button><button class="b s" id="cn">Cancel</button>`);
   $('#cy').onclick = () => { closeSheet(); res(true); }; $('#cn').onclick = () => { closeSheet(); res(false); }; });
@@ -2794,7 +2794,7 @@ function drawThreadList() {
     const filtered = fState.q || fState.sort !== 'new';
     tl.innerHTML = filtered
       ? forumStateRow('searchPx', 'No matching threads', 'Try a different search or sort order.', '<button class="b s" id="freset">Reset filters</button>')
-      : forumStateRow('doc', 'No threads on this board', 'Start a discussion with the first post.');
+      : forumStateRow('doc', 'No threads on this board', 'Start a discussion with the first post.', '<button class="b" id="nt-empty">' + forumGlyph('pencil', 12) + ' New thread</button>');
     $('#fbottom').textContent = '';
     more.hidden = true;
     return;
@@ -2802,11 +2802,11 @@ function drawThreadList() {
   const shown = list.slice(0, fShown);
   tl.innerHTML = shown.map(t => {
     const isNew = t.createdAt?.toDate && Date.now() - t.createdAt.toDate() < 864e5;
-    const date = forumTime(t.createdAt);
+    const last = lastActivity.get(t.id), act = last?.createdAt || t.createdAt, actHtml = forumTime(act);
     return `<tr class="forum-entry"><td><div class="forum-entry-main"><span class="forum-icon">${forumGlyph('doc', 24)}</span>
       <div class="forum-entry-text"><button class="forum-entry-title" data-thread="${esc(t.id)}">${esc(t.title)}</button>${isNew ? ' <span class="badge">NEW</span>' : ''}
-      <div class="forum-entry-meta">${forumTag(t.tag)}${plink(t.authorID, t.authorName || 'User')}<span class="forum-compact-date">${date}</span></div></div></div></td>
-      <td class="forum-replies" data-rc="${esc(t.id)}">${replyCounts.get(t.id) ?? '—'}</td><td class="forum-date">${date}</td></tr>`;
+      <div class="forum-entry-meta">${forumTag(t.tag)}${plink(t.authorID, t.authorName || 'User')}<span class="forum-compact-date">${actHtml}</span></div></div></div></td>
+      <td class="forum-replies" data-rc="${esc(t.id)}">${replyCounts.get(t.id) ?? '—'}</td><td class="forum-date">${actHtml}${last?.authorName ? `<small>by ${esc(last.authorName)}</small>` : ''}</td></tr>`;
   }).join('');
   const remaining = list.length - shown.length;
   $('#fbottom').textContent = `Showing ${shown.length} of ${list.length}`;
@@ -2820,7 +2820,7 @@ async function forumList() {
       <section class="forum-window bbs-topics" aria-labelledby="fboard"><div class="forum-strip">${forumGlyph('chat')}<h3 id="fboard" tabindex="-1">${fState.tag ? esc(ftag(fState.tag)[1]) : 'All threads'}</h3><span id="fcount" role="status"></span></div>
         <div class="forum-tools"><label class="forum-search">${forumGlyph('searchPx', 12)}<input type="search" id="fq" placeholder="Search threads…" aria-label="Search threads" value="${esc(fState.q)}"></label>
           <select id="fs" aria-label="Sort threads"><option value="new">Newest</option><option value="replies">Most replies</option><option value="open">Unanswered</option></select></div>
-        <table class="forum-table" aria-labelledby="fboard"><thead><tr><th scope="col">Topic</th><th scope="col">Replies</th><th scope="col">Posted</th></tr></thead><tbody id="tl">${forumStateRow('hourglass', 'Loading threads', '')}</tbody></table>
+        <table class="forum-table" aria-labelledby="fboard"><thead><tr><th scope="col">Topic</th><th scope="col">Replies</th><th scope="col">Activity</th></tr></thead><tbody id="tl">${forumStateRow('hourglass', 'Loading threads', '')}</tbody></table>
         <footer class="forum-bottom"><span id="fbottom"></span><button class="b s" id="fmore" hidden></button></footer>
       </section>
     <footer class="forum-window bbs-stats"><div class="forum-strip">${forumGlyph('people')}<h3>Forum statistics</h3></div><p id="board-stats" role="status">Loading board activity…</p></footer></div>`;
@@ -2858,19 +2858,26 @@ async function forumList() {
   $('#fsearch').onclick = () => $('#fq').focus();
   $('#funanswered').onclick = () => { fState.sort = $('#fs').value = 'open'; chooseBoard(''); };
   $('#tl').onclick = e => {
-    const target = e.target.closest('button');
-    if (!target) return;
-    if (target.id === 'fretry') forumList();
-    else if (target.id === 'freset') {
-      fState.q = ''; fState.sort = 'new'; fShown = FPAGE;
-      $('#fq').value = ''; $('#fs').value = 'new'; drawThreadList(); $('#fq').focus();
-    } else if (target.dataset.thread) openThread(threads.find(t => t.id === target.dataset.thread));
+    const row = e.target.closest('.forum-entry'), target = e.target.closest('button');
+    if (target) {
+      if (target.id === 'fretry') forumList();
+      else if (target.id === 'freset') {
+        fState.q = ''; fState.sort = 'new'; fShown = FPAGE;
+        $('#fq').value = ''; $('#fs').value = 'new'; drawThreadList(); $('#fq').focus();
+      } else if (target.id === 'nt-empty') newThreadSheet();
+      else if (target.dataset.thread) openThread(threads.find(t => t.id === target.dataset.thread));
+      return;
+    }
+    if (row && !e.target.closest('a.prof')) {
+      const b = row.querySelector('[data-thread]');
+      if (b) openThread(threads.find(t => t.id === b.dataset.thread));
+    }
   };
   try {
     const visibleThreads = [];
     for await (const page of forumPages(collection(db, 'threads'), tok)) visibleThreads.push(...page);
     if (tok !== fTok) return;
-    threads = visibleThreads; replyCounts.clear();
+    threads = visibleThreads; replyCounts.clear(); lastActivity.clear();
     loaded = true;
     const boards = new Map(FTAGS.map(([k]) => [k, {topics:0, posts:0, latest:null, complete:true}]));
     for (const t of threads) boards.get(ftag(t.tag)[0]).topics++;
@@ -2883,7 +2890,7 @@ async function forumList() {
         try {
           const {count,last} = await forumActivity(t,tok);
           if (tok !== fTok) return;
-          replyCounts.set(t.id,count); board.posts += count+1;
+          replyCounts.set(t.id,count); lastActivity.set(t.id,last); board.posts += count+1;
           if (!board.latest || last.createdAt?.toMillis?.() > board.latest.at?.toMillis?.()) board.latest = {topic:t, at:last.createdAt, by:last.authorName};
         } catch { board.complete = false; }
       }));
@@ -2912,8 +2919,8 @@ const forumPost = (p, profile, text, n, author, actions) => {
   const attachment = typeof p.attachmentUrl === 'string' && safeUrl(p.attachmentUrl);
   const joined = /^\d{4}-\d{2}-\d{2}$/.test(p.memberSince) ? p.memberSince :
     p.authorID === user?.uid && user.metadata.creationTime ? new Date(user.metadata.creationTime).toLocaleDateString() : '';
-  return `<article class="forum-window forum-post">
-  <header class="forum-strip"><span>${n ? '#' + n : 'Original post'}</span>${forumTime(p.createdAt)}</header>
+  return `<article class="forum-window forum-post" id="p-${esc(p.id)}">
+  <header class="forum-strip"><span class="postnum">${n ? `<a href="#p-${esc(p.id)}" title="Link to this post">#${n}</a>` : 'Original post'}</span>${forumTime(p.createdAt)}</header>
   <div class="forum-post-grid"><aside class="forum-author"><b>${plink(p.authorID, p.authorName || 'User')}</b>${avatarHtml(profile, false,forumGlyph('ghost',36))}
     <span class="bbs-rank">${profile?.admin === true ? 'Administrator' : 'Member'}${author ? ' · Topic starter' : ''}</span>
     ${joined ? `<small>Joined ${esc(joined)}</small>` : ''}<small data-author-total="${esc(p.authorID)}"></small><small data-author-status="${esc(p.authorID)}"></small></aside>
@@ -2935,7 +2942,7 @@ async function openThread(t) {
   el.innerHTML = `<div class="forum-shell"><nav class="forum-crumbs" aria-label="Forum navigation"><button class="b s" id="bk">← Back to threads</button><span aria-hidden="true">/</span>${forumTag(t.tag)}</nav>
     <header class="forum-window forum-topic" style="--board-tint:${color}"><h2 tabindex="-1">${esc(t.title)}</h2></header>
     ${forumPost(t, op, t.body, 0, true, actions)}
-    <div class="forum-strip forum-reply-heading">${forumGlyph('chat', 12)}<h3 id="rh">Replies</h3></div>
+    <div class="forum-strip forum-reply-heading">${forumGlyph('chat', 12)}<h3 id="rh">Replies</h3><span class="jump"><button class="b s" id="jtop">↑ Top</button><button class="b s" id="jlatest">↓ Latest</button></span></div>
     <div id="pl">${forumState('hourglass', 'Loading replies', '')}</div>
     <section class="forum-window forum-reply" id="rbox"><div class="forum-strip">${forumGlyph('pencil', 12)}<h3 id="rp-title">Write a reply</h3></div><div class="pad">
       <textarea id="rp" aria-labelledby="rp-title" maxlength="2000" placeholder="${user ? 'Share what you know…  (Ctrl+Enter to send)' : 'Sign in to reply'}"></textarea>
@@ -2947,6 +2954,8 @@ async function openThread(t) {
   rp.oninput = () => { drafts.set(t.id, rp.value); count(); };
   rp.onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') $('#sd').click(); };
   $('#bk').onclick = forumList;
+  $('#jtop').onclick = () => el.querySelector('.forum-topic').scrollIntoView({behavior: 'smooth', block: 'start'});
+  $('#jlatest').onclick = () => { const pl = $('#pl'); if (pl.lastElementChild) pl.lastElementChild.scrollIntoView({behavior: 'smooth', block: 'center'}); };
   $('#gr').onclick = () => { $('#rbox').scrollIntoView({behavior: 'smooth', block: 'center'}); rp.focus(); };
   function quotePost(name, text) {
     const q = text.split('\n').filter(l => !l.startsWith('> ')).join(' ').trim().slice(0,200);
