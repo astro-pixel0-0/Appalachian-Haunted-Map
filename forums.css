@@ -33,7 +33,7 @@
 .bbs-glyph {
   display: inline-block;
   width: var(--size); height: var(--size); flex: none;
-  background: url("./forum-art/glyphs.png") var(--offset) 0 / auto 100% no-repeat;
+  background: url("./forum-art/pxlkit-glyphs.png") var(--offset) 0 / auto 100% no-repeat;
   vertical-align: middle;
 }
 .forum-shell :is(button,input,select,textarea), .forum-compose :is(input,textarea,button,select) { font-family: var(--bbs-font); }
@@ -68,6 +68,7 @@
   font: 500 15px/1.15 var(--bbs-font); width: auto; margin: 0; min-height: 31px;
 }
 .bbs-nav #nt, .forum-shell #sd, .forum-compose #go { margin-left: auto; background: #475b4a; color: #eff7e9; }
+.bbs-icon-credit { align-self:center; padding:4px 7px; color:var(--label); font-size:12px; }
 .bbs-nav button:hover, .forum-shell .acts .lnk:hover { background: #40505d; }
 .bbs-nav button:active, .forum-shell .b:active, .forum-shell .acts .lnk:active { border-color: var(--edge) var(--bright) var(--bright) var(--edge); }
 .forum-strip {
@@ -96,7 +97,7 @@
 .forum-board:hover, .forum-board[aria-pressed=true] { background: #35423f; }
 .bbs-board-art {
   display: inline-block; flex: none; width: 48px; height: 48px;
-  background: #151c26 url("./forum-art/boards.png") calc(var(--icon) * -48px) 0 / auto 100% no-repeat;
+  background: #151c26 url("./forum-art/pxlkit-boards.png") calc(var(--icon) * -48px) 0 / auto 100% no-repeat;
   outline: 1px solid #485565; border-bottom: 2px solid var(--tint);
   box-sizing: content-box;
 }

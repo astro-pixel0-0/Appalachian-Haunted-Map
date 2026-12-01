@@ -1,6 +1,7 @@
-const glyphs = 'scroll doc plus pencil mail chat hourglass searchPx warn people ghost flag link eye'.split(' ');
-export function forumGlyph(name, size = 12) {
-  const index = glyphs.indexOf(name);
+const glyphs = {scroll:0, doc:1, pencil:2, searchPx:3, chat:4, mail:5, hourglass:6, warn:7, people:8, ghost:9, link:10};
+export function forumGlyph(name, requested = 16) {
+  const size = requested > 16 ? 32 : 16;
+  const index = glyphs[name];
   return `<i aria-hidden="true" class="bbs-glyph" style="--size:${size}px;--offset:${-index*size}px"></i>`;
 }
 
@@ -26,6 +27,7 @@ export const masthead = `<header class="forum-window forum-hero">
   <button id="fsearch">${forumGlyph('searchPx')}Search</button>
   <button id="funanswered">${forumGlyph('chat')}Unanswered</button>
   <button id="nt">${forumGlyph('pencil')}New thread</button>
+  <a class="bbs-icon-credit" href="https://pxlkit.xyz">Icons by Pxlkit</a>
 </nav>`;
 
 const bannerObserver = new IntersectionObserver(entries => {
