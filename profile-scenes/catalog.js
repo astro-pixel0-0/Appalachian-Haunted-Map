@@ -1,7 +1,8 @@
 import {sceneFx, sceneWarp} from './fx-data.js';
 
 // Art coordinates are in the original 960 × 360 composition.
-export const scenes = new Map([
+// Wallpapers are switched off: the list is kept as `retired` so they can be restored by moving it back to `scenes`.
+const retired = new Map([
   ['firewatch', {name: 'Firewatch', seconds: 24, focus: 22, detail: ['cloud',356,3], mist: [173,'#e0b1af'], motes: 'fireflies', light: [147,143,'#ffc478']}],
   ['mothman', {name: 'Mothman', seconds: 22, focus: 77, detail: ['water',251,236], mist: [201,'#8295a9'], light: [740,52,'#d94e44']}],
   ['rainy-cabin', {name: 'Rainy Cabin', seconds: 18, focus: 24, detail: ['window',121,126], mist: [212,'#8caeae'], motes: 'rain'}],
@@ -19,8 +20,8 @@ export const scenes = new Map([
   ['midnight-lake', {name: 'Midnight Lake', seconds: 30, focus: 26, detail: ['water',130,192], motes: 'stars', sky: 69}],
 ]);
 
-for (const [id, fx] of Object.entries(sceneFx)) scenes.get(id).fx = fx;
-for (const [id, warp] of Object.entries(sceneWarp)) scenes.get(id).warp = warp;
+export const scenes = new Map();
+export {retired};
 
 export function artURL(id, file) {
   return new URL('./art/' + id + '/' + file + '.png', import.meta.url).href;
