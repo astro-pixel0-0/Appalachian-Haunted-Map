@@ -206,6 +206,7 @@ function drawGrass(g, img, bands, a, scale) {
 export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
   const total = scene.seconds * ART_FPS;
   const phase = (frame % total) / total, a = phase * TAU;
+  if (scene.draw) { scene.draw(g, phase, scale); return; }
   const fx = {g, scale, phase, f: frame % total, total, art};
   g.save();
   g.imageSmoothingEnabled = false;
@@ -322,6 +323,7 @@ export class ProfileScene extends HTMLElement {
   }
   load() {
     if (!this.scene || !this.g || this.art || this.pending) return;
+    if (this.scene.draw) { this.art = []; refresh(); return; }
     const promise = this.pending = loadArt(this.getAttribute('scene'));
     promise.then(art => {
       if (this.pending !== promise) return;
