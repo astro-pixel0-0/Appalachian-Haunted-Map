@@ -1,13 +1,14 @@
 // Hand-placed animated details per scene. Coordinates are in the original 960 × 360 art.
 // Effect types live in effects.js. Whole-number cycle counts keep every loop seamless.
-const ufoLamps = [[205, 34, 8], [220, 34, 8], [238, 34, 8], [259, 34, 8], [275, 34, 8], [187, 80, 14], [307, 80, 14], [91, 90, 10], [401, 90, 10], [443, 103, 8], [47, 104, 8]];
-const ufoBelly = Array.from({length: 7}, (_, i) => [229 + i * 9, 135, 5]);
+const ufoRim = Array.from({length: 17}, (_, i) => [60 + i * 22, 92 + Math.round(5 * Math.sin(i / 16 * Math.PI))]);
+const ufoBelly = Array.from({length: 7}, (_, i) => [200 + i * 17, 122]);
 
 export const sceneFx = {
   firewatch: [
-    {t: 'cloud', y0: 10, y1: 90, n: 4, color: '#c79bb0', alpha: .40},
     {t: 'orbit', kind: 'moth', cx: 150, cy: 132, rx: 12, ry: 7, count: 3},
+    {t: 'figure', mode: 'idle', x0: 196, y: 152, clip: [186, 122, 34, 32], n: 1, off: .3, span: .55, cup: true, color: '#1a0f14'},
     {t: 'flick', x: 128, y: 128, w: 42, h: 26, color: '#ffb35a', mode: 'candle', amp: .9, seed: 3, halo: 2},
+    {t: 'figure', x0: 236, x1: 300, y: 152, clip: [230, 124, 76, 30], color: '#1a0f14', n: 1, span: .9, stop: [.5, .14]},
     {t: 'smoke', x: 133, y: 27, rise: 24, color: '#d9c8d4', alpha: .4},
     {t: 'flick', x: 236, y: 8, w: 3, h: 3, color: '#ff4a4a', mode: 'blink', n: 6, duty: .18, amp: 1, gain: 1},
     {t: 'flick', x: 697, y: 153, w: 14, h: 5, color: '#ffd0a0', mode: 'pulse', n: 3, amp: .6, halo: 2},
@@ -15,7 +16,6 @@ export const sceneFx = {
     {t: 'fly', kind: 'bird', x0: -30, x1: 950, y0: 84, y1: 62, n: 1, off: .16, span: .55, wob: 3, color: '#2a1530'},
   ],
   mothman: [
-    {t: 'cloud', y0: 10, y1: 80, n: 4, color: '#8a6aa8', alpha: .44},
     {t: 'orbit', kind: 'moth', cx: 636, cy: 178, rx: 8, ry: 5, count: 2},
     {t: 'flick', x: 735, y: 53, w: 7, h: 6, color: '#ff4a3a', mode: 'blink', n: 3, duty: .95, amp: 1, gain: .35, dim: 1, halo: 2},
     {t: 'twink', pts: [[191, 206], [207, 207], [251, 210], [272, 206], [299, 204], [318, 203], [343, 201], [368, 203], [392, 205], [414, 207], [484, 207], [500, 208]], color: '#ffd28a', p: .8, rate: 8, seed: 5},
@@ -30,20 +30,23 @@ export const sceneFx = {
     {t: 'glint', area: [180, 256, 260, 60], n: 14, cycles: 4, color: '#ffd9a0'},
   ],
   'rainy-cabin': [
+    {t: 'figure', x0: 142, x1: 178, y: 205, u: 3, clip: [137, 160, 50, 48], n: 1, off: .2, span: .7, stop: [.45, .2], color: '#1a0c06'},
     {t: 'drip', x: 412, y0: 192, y1: 248, n: 3, off: .3},
     {t: 'drip', x: 455, y0: 192, y1: 246, n: 3, off: .75},
     {t: 'flick', x: 137, y: 160, w: 50, h: 48, color: '#ffae4a', mode: 'candle', amp: .55, seed: 2, gain: .5},
     {t: 'flick', x: 301, y: 180, w: 22, h: 24, color: '#ffae4a', mode: 'candle', amp: .5, seed: 4, gain: .5},
-    {t: 'flash', n: 1, off: .34, area: [0, 0, 960, 260], color: '#bfd6ff', str: .55},
-    {t: 'rainpuddle', area: [325, 318, 90, 24], n: 9, cycles: 3, r: 18},
-    {t: 'rainpuddle', area: [630, 318, 70, 16], n: 5, cycles: 3, r: 14},
-    {t: 'bolt', x: [120, 860], y0: 0, y1: 150, n: 1, off: .34, seed: 3},
-    {t: 'cloud', y0: 8, y1: 90, n: 4, color: '#4d5d70', alpha: .48, w: [180, 300]},
+    {t: 'flash', n: 1, off: .34, area: [0, 0, 960, 230], color: '#bfd6ff', str: .4},
+    {t: 'ripple', x: 350, y: 326, rx: 12, ry: 2.5, n: 3, off: 0},
+    {t: 'ripple', x: 405, y: 336, rx: 14, ry: 3, n: 3, off: .5},
+    {t: 'ripple', x: 660, y: 326, rx: 10, ry: 2, n: 3, off: .3},
     {t: 'drip', x: 98, y0: 210, y1: 263, n: 2, off: .1},
     {t: 'ripple', x: 96, y: 264, rx: 9, ry: 1.5, n: 2, off: .55},
     {t: 'smoke', x: 184, y: 42, rise: 20, color: '#c8d3da', alpha: .35},
   ],
   'lost-highway': [
+    {t: 'figure', mode: 'idle', x0: 781, y: 196, u: 2, clip: [748, 172, 146, 26], n: 1, off: .1, span: .8, cup: true},
+    {t: 'figure', mode: 'idle', x0: 838, y: 196, u: 2, clip: [748, 172, 146, 26], n: 1, off: .55, span: .8},
+    {t: 'figure', x0: 760, x1: 880, y: 196, u: 2, clip: [748, 172, 146, 26], n: 2, off: .3, span: .8, stop: [.5, .12]},
     {t: 'wisp', cx: 450, cy: 165, rx: 60, ry: 14, n: 2, color: '#a8ffd8'},
     {t: 'flick', x: 917, y: 20, w: 43, h: 42, color: '#ff3a3a', mode: 'neon', amp: 1, seed: 6, gain: .7, halo: 3, drop: .1},
     {t: 'flick', x: 888, y: 300, w: 72, h: 40, color: '#ff3a3a', mode: 'neon', amp: .7, seed: 6, gain: .35, drop: .1},
@@ -53,14 +56,13 @@ export const sceneFx = {
     {t: 'car', path: [[437, 212], [462, 222], [498, 255], [540, 330]], n: 1, off: .1, span: .35, gap: 16},
   ],
   'first-contact': [
-    {t: 'lamps', pts: ufoLamps, k: 2, m: 1.5, color: '#fff0b8', halo: '#ffb060'},
-    {t: 'lamps', pts: ufoBelly, k: 3, m: 2, color: '#d8fff0', halo: '#6affd0'},
+    {t: 'rim', pts: ufoRim, k: 3, m: 2, color: '#ffd890', size: 2},
+    {t: 'rim', pts: ufoBelly, k: 2, m: 3, color: '#bfffe8', size: 2},
     {t: 'sparks', area: [210, 150, 80, 62], n: 12, color: '#bfffe8', cycles: 3},
     {t: 'rise', x: 250, y0: 208, y1: 152, n: 1, off: .2, span: .5},
     {t: 'flick', x: 790, y: 200, w: 50, h: 34, color: '#ffb060', mode: 'candle', amp: .4, seed: 12, gain: .5},
   ],
   'blue-ridge': [
-    {t: 'cloud', y0: 10, y1: 80, n: 4, color: '#e6eef8', alpha: .44},
     {t: 'orbit', kind: 'bird', cx: 610, cy: 132, rx: 78, ry: 12, count: 1, spin: 1, wobble: 3, color: '#26323f'},
     {t: 'fly', kind: 'bird', x0: -10, x1: 970, y0: 96, y1: 74, n: 1, off: 0, span: .7, wob: 5, flap: 4, color: '#26323f'},
     {t: 'fly', kind: 'bird', x0: 980, x1: -20, y0: 128, y1: 108, n: 1, off: .45, span: .6, wob: 4, flap: 4, color: '#26323f'},
@@ -68,9 +70,8 @@ export const sceneFx = {
     {t: 'flutter', cx: 385, cy: 312, rx: 28, ry: 9, n: 2, colors: ['#ffffff', '#f5d547']},
   ],
   'the-asylum': [
-    {t: 'flash', n: 1, off: .62, area: [0, 0, 960, 160], color: '#aebcff', str: .35},
-    {t: 'bolt', x: [350, 700], y0: 0, y1: 90, n: 1, off: .62, seed: 8},
-    {t: 'cloud', y0: 5, y1: 70, n: 4, color: '#4a4f6a', alpha: .40},
+    {t: 'figure', mode: 'idle', x0: 772, y: 133, clip: [768, 120, 10, 13], n: 1, off: .5, span: .4, color: '#0a0604'},
+    {t: 'flash', n: 1, off: .62, area: [0, 0, 960, 130], color: '#aebcff', str: .2},
     {t: 'flick', x: 769, y: 122, w: 8, h: 11, color: '#ffd37a', mode: 'candle', amp: .8, seed: 21, halo: 2},
     {t: 'flick', x: 613, y: 154, w: 9, h: 14, color: '#ffd37a', mode: 'candle', amp: .7, seed: 22, halo: 2},
     {t: 'twink', pts: [[708, 184], [762, 180], [858, 174], [858, 232], [690, 120], [560, 236]], w: 5, h: 8, color: '#ffdf9a', p: .35, rate: 12, seed: 3},
@@ -89,7 +90,7 @@ export const sceneFx = {
     {t: 'fly', kind: 'bat', x0: 205, x1: 520, y0: 215, y1: 70, n: 1, off: .3, span: .3, wob: 8},
   ],
   'silent-church': [
-    {t: 'cloud', y0: 8, y1: 90, n: 4, color: '#a899b8', alpha: .40},
+    {t: 'figure', x0: 258, x1: 264, y: 208, u: 3, clip: [250, 152, 22, 60], n: 1, off: .4, span: .4, color: '#2a0f2a'},
     {t: 'flick', x: 250, y: 150, w: 22, h: 62, color: '#ff9a50', mode: 'candle', amp: .9, seed: 31, gain: .5},
     {t: 'orbit', kind: 'bat', cx: 284, cy: 42, rx: 30, ry: 14, count: 4, spin: 6, wobble: 3},
     {t: 'wisp', cx: 430, cy: 280, rx: 70, ry: 14, n: 3, color: '#bfe6d0'},
@@ -97,8 +98,8 @@ export const sceneFx = {
     {t: 'fly', kind: 'bird', x0: -10, x1: 970, y0: 70, y1: 100, n: 1, off: .6, span: .5, wob: 4, color: '#1c1524'},
   ],
   'the-signal': [
-    {t: 'aurora', area: [100, 0, 700, 130], cycles: 2, waves: 3, str: .45},
-    {t: 'yagi', x0: 150, y0: 74, patch: 'data:image/png;base64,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', mx: 184, cy: 85, s: [-21, -14, -7, 13, 18, 29, 38, 45, 52], len: 14, cycles: 2, layer: 'front'},
+    {t: 'figure', x0: 70, x1: 142, y: 244, u: 3, clip: [64, 214, 36, 32], n: 1, off: .25, span: .7, stop: [.4, .15], color: '#120a05'},
+    {t: 'figure', x0: 70, x1: 142, y: 244, u: 3, clip: [102, 214, 46, 32], n: 1, off: .25, span: .7, stop: [.4, .15], color: '#120a05'},
     {t: 'smoke', x: 135, y: 112, rise: 22, color: '#cfc8cf', alpha: .32},
     {t: 'rings', x: 798, y: 20, count: 3, cycles: 3, maxr: 80, color: '#ff7a6a'},
     {t: 'flick', x: 64, y: 215, w: 84, h: 30, color: '#ffb868', color2: '#9ec8ff', mode: 'tv', amp: .4, seed: 41, gain: .35, rate: 4},
@@ -108,7 +109,7 @@ export const sceneFx = {
     {t: 'shoot', x0: 110, y0: 24, x1: 260, y1: 78, n: 1, off: .62, span: .05},
   ],
   'forgotten-town': [
-    {t: 'cloud', y0: 8, y1: 90, n: 4, color: '#b9a090', alpha: .40},
+    {t: 'figure', mode: 'idle', x0: 105, y: 250, u: 3, clip: [78, 206, 64, 52], n: 1, off: .5, span: .4, color: '#06080c'},
     {t: 'flick', x: 666, y: 54, w: 28, h: 10, color: '#ffe0a0', mode: 'pulse', n: 3, amp: .7, halo: 3, gain: .5},
     {t: 'fly', kind: 'bird', x0: 970, x1: -10, y0: 118, y1: 92, n: 1, off: .3, span: .5, wob: 4, color: '#2a1d22'},
     {t: 'fly', kind: 'bird', x0: 990, x1: -20, y0: 130, y1: 108, n: 1, off: .36, span: .5, wob: 3, color: '#2a1d22'},
@@ -117,7 +118,7 @@ export const sceneFx = {
     {t: 'glint', area: [616, 322, 46, 10], n: 6, cycles: 6, color: '#ffe3b0'},
   ],
   'autumn-creek': [
-    {t: 'cloud', y0: 8, y1: 80, n: 4, color: '#d9b08a', alpha: .40},
+    {t: 'figure', mode: 'idle', x0: 780, y: 140, u: 3, clip: [766, 113, 28, 28], n: 1, off: .3, span: .6, cup: true, color: '#1a0e06'},
     {t: 'smoke', x: 851, y: 42, rise: 30, color: '#d9d0c8', alpha: .45},
     {t: 'flick', x: 766, y: 113, w: 28, h: 28, color: '#ffb660', mode: 'candle', amp: .5, seed: 51, gain: .45},
     {t: 'drift', path: [[300, 262], [360, 280], [430, 300], [500, 318], [580, 332], [680, 340]], n: 1, off: 0, color: '#d9772f'},
@@ -126,7 +127,6 @@ export const sceneFx = {
     {t: 'fly', kind: 'bird', x0: 260, x1: 480, y0: 60, y1: 34, n: 1, off: .3, span: .35, wob: 3, color: '#2c1a1a'},
   ],
   'winter-hollow': [
-    {t: 'cloud', y0: 8, y1: 70, n: 4, color: '#b9c6d6', alpha: .40},
     {t: 'flick', x: 473, y: 188, w: 12, h: 7, color: '#ffc070', mode: 'candle', amp: .7, seed: 61, gain: .6, halo: 2},
     {t: 'glint', area: [0, 225, 640, 135], n: 28, cycles: 5, color: '#ffffff'},
     {t: 'figure', x0: 520, x1: 628, y: 226, n: 1, off: .1, span: .75, color: '#1d1a24', lamp: '#ffc878', stop: [.45, .14]},
@@ -136,6 +136,7 @@ export const sceneFx = {
   'classified-facility': [
     {t: 'sweep', x: 905, y: 70, len: 330, a0: -2.75, a1: -1.95, spread: .045, n: 1},
     {t: 'flick', x: 492, y: 236, w: 44, h: 24, color: '#b6d8ff', color2: '#ffd9a0', mode: 'tv', amp: .45, seed: 71, gain: .4, rate: 3},
+    {t: 'figure', x0: 498, x1: 526, y: 259, u: 2, n: 2, span: .85, clip: [492, 236, 44, 24], color: '#0a0d12', stop: [.5, .2]},
     {t: 'flick', x: 474, y: 131, w: 16, h: 8, color: '#ffd890', mode: 'buzz', n: 2, amp: .5, seed: 72, gain: .5, halo: 3, pool: [472, 298, 64, 8]},
     {t: 'orbit', kind: 'moth', cx: 482, cy: 136, rx: 10, ry: 7, count: 4, spin: 6},
     {t: 'flick', x: 764, y: 166, w: 12, h: 5, color: '#ffd890', mode: 'candle', amp: .35, seed: 73, gain: .5},
@@ -143,7 +144,6 @@ export const sceneFx = {
     {t: 'twink', pts: [[63, 203], [280, 190], [322, 213], [372, 198]], color: '#ffd890', p: .8, rate: 10, seed: 5},
   ],
   'midnight-lake': [
-    {t: 'cloud', y0: 6, y1: 50, n: 3, color: '#5a6f94', alpha: .44},
     {t: 'leap', x0: 300, x1: 324, y: 264, h: 15, rx: 14, n: 1, off: .2},
     {t: 'leap', x0: 380, x1: 402, y: 285, h: 12, rx: 12, n: 1, off: .7},
     {t: 'shoot', x0: 520, y0: 8, x1: 690, y1: 66, n: 1, off: .5, span: .05},
@@ -162,20 +162,12 @@ export const sceneFx = {
 // free end); a bob lifts and lowers a block, like the rowboat. Regions are in the 960 × 360 art, cycles are whole numbers.
 export const sceneWarp = {
   firewatch: [{x: 842, y: 40, w: 118, h: 170, amp: 1.4, cycles: 3, k: .05}],
-  mothman: [{x: 0, y: 0, w: 215, h: 90, amp: 4.1, cycles: 2, env: 'hang', gust: .5, gust2: 1}, {t: 'flap', x: 775, y: 14, w: 100, h: 120, amp: 6, cycles: 4}, {x: 700, y: 12, w: 55, h: 32, amp: 1.5, cycles: 4, env: 'top'}],
-  'lost-highway': [{x: 0, y: 10, w: 250, h: 115, amp: 4.8, cycles: 2, env: 'hang', gust: .5, gust2: 1}],
+  mothman: [{x: 0, y: 0, w: 215, h: 90, amp: 1.6, cycles: 2, env: 'hang'}],
+  'lost-highway': [{x: 0, y: 10, w: 250, h: 115, amp: 2, cycles: 2, env: 'hang'}],
   'first-contact': [{x: 40, y: 195, w: 600, h: 68, amp: 1.8, cycles: 3, k: .05}],
-  'blue-ridge': [{x: 0, y: 0, w: 260, h: 110, amp: 4.1, cycles: 2, env: 'hang', gust: .5, gust2: 1}, {x: 480, y: 0, w: 450, h: 120, amp: 2, cycles: 2, ph: 1, env: 'hang'}],
-  'the-asylum': [{x: 0, y: 0, w: 265, h: 115, amp: 4.4, cycles: 2, env: 'hang', gust: .5, gust2: 1}],
-  'silent-church': [{x: 470, y: 0, w: 460, h: 140, amp: 4.1, cycles: 2, env: 'hang', gust: .5, gust2: 1}, {x: 0, y: 0, w: 210, h: 120, amp: 1.2, cycles: 3, ph: 2, env: 'hang'}],
-  'autumn-creek': [{x: 0, y: 0, w: 500, h: 110, amp: 4.8, cycles: 2, env: 'hang', gust: .5, gust2: 1}],
-  'the-signal': [{x: 430, y: 0, w: 340, h: 125, amp: 8, cycles: 2, k: .03, step: 1}, {x: 0, y: 0, w: 430, h: 70, amp: 2.5, cycles: 2, env: 'hang'}],
+  'blue-ridge': [{x: 0, y: 0, w: 260, h: 110, amp: 1.6, cycles: 2, env: 'hang'}, {x: 480, y: 0, w: 450, h: 120, amp: 2, cycles: 2, ph: 1, env: 'hang'}],
+  'the-asylum': [{x: 0, y: 0, w: 265, h: 115, amp: 1.8, cycles: 2, env: 'hang'}],
+  'silent-church': [{x: 470, y: 0, w: 460, h: 140, amp: 1.6, cycles: 2, env: 'hang'}, {x: 0, y: 0, w: 210, h: 120, amp: 1.2, cycles: 3, ph: 2, env: 'hang'}],
+  'autumn-creek': [{x: 0, y: 0, w: 500, h: 110, amp: 2, cycles: 2, env: 'hang'}],
   'midnight-lake': [{t: 'bob', x: 466, y: 250, w: 170, h: 62, amp: 1, cycles: 2, sway: .6}],
-};
-
-// Bands of the foreground layer where grass ripples in a travelling wind wave (x, y, w, h in the 960 × 360 art)
-export const sceneGrass = {
-  mothman: [{x: 0, y: 292, w: 460, h: 68, amp: 3.5, cycles: 3}],
-  'the-signal': [{x: 140, y: 296, w: 560, h: 46, amp: 3.2, cycles: 3}],
-  'blue-ridge': [{x: 0, y: 292, w: 960, h: 68, amp: 3.2, cycles: 3}],
 };

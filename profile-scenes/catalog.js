@@ -1,4 +1,4 @@
-import {sceneFx, sceneWarp, sceneGrass} from './fx-data.js';
+import {sceneFx, sceneWarp} from './fx-data.js';
 
 // Art coordinates are in the original 960 × 360 composition.
 export const scenes = new Map([
@@ -21,8 +21,6 @@ export const scenes = new Map([
 
 for (const [id, fx] of Object.entries(sceneFx)) scenes.get(id).fx = fx;
 for (const [id, warp] of Object.entries(sceneWarp)) scenes.get(id).warp = warp;
-
-for (const [id, grass] of Object.entries(sceneGrass)) scenes.get(id).grass = grass;
 
 export function artURL(id, file) {
   return new URL('./art/' + id + '/' + file + '.png', import.meta.url).href;
