@@ -182,12 +182,117 @@ const FX = {
     }
     normal(c);
   },
-  ripple(c, e) {
-    const u = cyc(c, e.n || 2, e.off || 0), rx = u * (e.rx || 14), ry = u * (e.ry || 4);
-    c.g.fillStyle = e.color || '#b4c4d6'; c.g.globalAlpha = (1 - u) * .7;
-    const steps = Math.max(8, Math.round(rx * 2.2));
-    for (let i = 0; i < steps; i++) { const a = i / steps * TAU; dot(c, e.x + Math.cos(a) * rx, e.y + Math.sin(a) * ry); }
+  ripple(c, e) { // two concentric rings that widen and fade
+    const u = cyc(c, e.n || 2, e.off || 0);
+    c.g.fillStyle = e.color || '#b4c4d6';
+    for (const [lag, str] of [[0, .75], [.22, .45]]) {
+      const v = (u - lag) / (1 - lag); if (v <= 0) continue;
+      const rx = v * (e.rx || 14), ry = v * (e.ry || 4);
+      c.g.globalAlpha = (1 - v) * str;
+      const steps = Math.max(8, Math.round(rx * 2.2));
+      for (let i = 0; i < steps; i++) { const a = i / steps * TAU; dot(c, e.x + Math.cos(a) * rx, e.y + Math.sin(a) * ry); }
+    }
     normal(c);
+  },
+  rainpuddle(c, e) { // raindrops landing on a puddle: a tiny splash, then double rings; each landing spot changes
+    const [ax, ay, aw, ah] = e.area, cycles = e.cycles || 3, n = e.n || 6;
+    for (let i = 0; i < n; i++) {
+      const t = c.phase * cycles + i / n, k = Math.floor(t) % cycles, u = t - Math.floor(t);
+      const x = ax + hash(i * 7 + 1, k) * aw, y = ay + hash(i * 7 + 2, k) * ah;
+      const rmax = (e.r || 9) * (.6 + .6 * hash(i * 7 + 3, k));
+      c.g.fillStyle = e.color || '#c4d2e2';
+      if (u < .16) { c.g.globalAlpha = .9 * (1 - u / .16); const h = Math.sin(u / .16 * Math.PI) * 3; dot(c, x, y - h); dot(c, x - 1 - u * 6, y - h * .5); dot(c, x + 1 + u * 6, y - h * .5); }
+      for (const [lag, str] of [[.04, .8], [.2, .5]]) {
+        const v = (u - lag) / (1 - lag); if (v <= 0) continue;
+        const rx = v * rmax, ry = rx * .3; c.g.globalAlpha = (1 - v) * (1 - v) * str;
+        const steps = Math.max(6, Math.round(rx * 2.4));
+        for (let j = 0; j < steps; j++) { const a = j / steps * TAU; dot(c, x + Math.cos(a) * rx, y + Math.sin(a) * ry); }
+      }
+    }
+    normal(c);
+  },
+  cloud(c, e) { // soft pixel clouds drifting across the sky, one pass per loop (they wrap off-screen, so it loops)
+    const n = e.n || 3;
+    for (let i = 0; i < n; i++) {
+      const w = e.w ? e.w[0] + hash(i, 5) * (e.w[1] - e.w[0]) : 130 + hash(i, 5) * 110;
+      const span = 960 + 2 * w, dir = e.dir || 1;
+      const x = ((hash(i, 1) * span + c.phase * span * dir) % span + span) % span - w;
+      const y = e.y0 + (e.y1 - e.y0) * (n > 1 ? (i + hash(i, 2) * .5) / n : .5);
+      c.g.fillStyle = e.color || '#9a8fb8';
+      for (let p = 0; p < 6; p++) {
+        const pr = w * (.1 + .09 * hash(i * 9 + p, 6)), px = x + w * (.14 + .72 * (p + hash(i * 9 + p, 7) * .6) / 6.6), ry = pr * .42;
+        const py = y - Math.sin(Math.PI * (px - x) / w) * w * .035;
+        for (let j = -Math.floor(ry); j <= ry; j += 2) {
+          const hw = pr * Math.sqrt(1 - (j / ry) ** 2);
+          for (const [grow, str] of [[0, .5], [4, .5]]) {
+            const ww = Math.max(2, 2 * hw - grow * 2);
+            c.g.globalAlpha = (e.alpha || .22) * str * (j > ry * .3 ? .55 : 1);
+            c.g.fillRect(Math.round(px - ww / 2), Math.round(py + j), Math.round(ww), 2);
+          }
+        }
+      }
+    }
+    normal(c);
+  },
+  bolt(c, e) { // a forked lightning stroke that strikes twice; it lands somewhere new each cycle
+    const n = e.n || 1, t = c.phase * n + (e.off || 0), k = Math.floor(t) % n, cf = (t - Math.floor(t)) * (c.total / n);
+    if (!(cf < 2 || (cf >= 4 && cf < 6))) return;
+    const seed = k * 13 + (e.seed || 0);
+    const [xa, xb] = e.x || [200, 700], y0 = e.y0 || 0, y1 = e.y1 || 150;
+    let x = xa + hash(seed, 1) * (xb - xa);
+    const segs = [], branches = [];
+    for (let y = y0, i = 0; y < y1; y += 5, i++) {
+      const nx = x + (hash(seed + i, 4) - .5) * 9;
+      segs.push([x, y, nx, y + 5]);
+      if (i > 3 && hash(seed + i, 7) > .86) branches.push([nx, y + 5, hash(seed + i, 8) > .5 ? 1 : -1, i]);
+      x = nx;
+    }
+    for (const [bx, by, dir, i] of branches) { let px = bx, py = by; for (let s = 0; s < 6; s++) { const nx = px + dir * (2 + hash(seed + i + s, 9) * 4), ny = py + 4; segs.push([px, py, nx, ny, 1]); px = nx; py = ny; } }
+    glow(c); c.g.fillStyle = e.color || '#d8e4ff';
+    const flick = cf < 2 ? 1 : .7;
+    for (const [x0, yy, x1, y2, thin] of segs) {
+      c.g.globalAlpha = .16 * flick * (thin ? .6 : 1); c.g.fillRect(Math.round(Math.min(x0, x1)) - 2, yy, Math.abs(x1 - x0) + 5, y2 - yy);
+      c.g.globalAlpha = .9 * flick * (thin ? .6 : 1); c.g.fillRect(Math.round(x0), yy, 1, 1); c.g.fillRect(Math.round(x1), yy + 2, 1, 3);
+    }
+    normal(c);
+  },
+  lamps(c, e) { // the portholes of a ship: each lamp swells and fades in a chase around the hull
+    const len = e.pts.length, m = e.m || 1, k = e.k || 1;
+    glow(c);
+    e.pts.forEach(([x, y, w], i) => {
+      const s = Math.max(0, Math.sin(TAU * (c.phase * k - i / len * m)));
+      const b = .3 + .7 * s * s, ww = w || 6;
+      c.g.fillStyle = e.halo || '#ffb060'; c.g.globalAlpha = .18 * b; c.g.fillRect(x - ww / 2 - 2, y - 3, ww + 4, 6);
+      c.g.globalAlpha = .26 * b; c.g.fillRect(x - ww / 2 - 1, y - 2, ww + 2, 4);
+      c.g.fillStyle = e.color || '#fff0b8'; c.g.globalAlpha = .85 * b; c.g.fillRect(x - ww / 2 + 1, y - 1, Math.max(1, ww - 2), 2);
+    });
+    normal(c);
+  },
+  aurora(c, e) { // travelling green shimmer through the curtains
+    const [ax, ay, aw, ah] = e.area; glow(c);
+    for (let x = ax; x < ax + aw; x += 4) {
+      const w = Math.sin(TAU * (c.phase * (e.cycles || 2) - (x - ax) / aw * (e.waves || 3)));
+      const b = Math.max(0, w) ** 1.5; if (b < .03) continue;
+      const gr = c.g.createLinearGradient(0, ay, 0, ay + ah);
+      gr.addColorStop(0, 'rgba(90,255,170,0)'); gr.addColorStop(.35, e.color || 'rgba(90,255,170,1)'); gr.addColorStop(1, 'rgba(90,255,170,0)');
+      c.g.fillStyle = gr; c.g.globalAlpha = b * (e.str ?? .2); c.g.fillRect(x, ay, 4, ah);
+    }
+    normal(c);
+  },
+  yagi(c, e) { // a rooftop TV antenna turning on its mast: the boom foreshortens and the elements slide past
+    const a = c.phase * TAU * (e.cycles || 2), cs = Math.cos(a), sn = Math.sin(a);
+    // cover the painted antenna with a patch of sky (antenna pixels filled in from their neighbours)
+    if (!e._img) { e._img = new Image(); e._img.src = e.patch; }
+    if (e._img.complete && e._img.naturalWidth) c.g.drawImage(e._img, e.x0, e.y0);
+    const cx = e.mx, cy = e.cy, S = e.s;
+    c.g.fillStyle = '#9d8f7c'; const bx0 = Math.round(cx + S[0] * cs), bx1 = Math.round(cx + S[S.length - 1] * cs);
+    c.g.fillRect(Math.min(bx0, bx1), cy, Math.abs(bx1 - bx0) + 1, 1);
+    S.forEach((s, i) => {
+      const z = s * sn, near = z > 0, len = Math.round((e.len || 14) * (1 - i / S.length * .35) * (1 + z * .004));
+      c.g.fillStyle = near ? '#d9c9ae' : '#7a6f66';
+      c.g.fillRect(Math.round(cx + s * cs), cy - (len >> 1), 1, len);
+    });
+    c.g.fillStyle = '#d9c9ae'; c.g.fillRect(e.mx, cy - 8, 1, 6);
   },
   drip(c, e) {
     const u = cyc(c, e.n || 3, e.off || 0);
@@ -232,8 +337,10 @@ const FX = {
     const cf = cyc(c, e.n || 1, e.off || 0) * (c.total / (e.n || 1));
     const k = cf < 2 ? 1 : cf < 4 ? .2 : cf < 6 ? .9 : cf < 9 ? .35 : cf < 14 ? .1 : 0;
     if (!k) return;
-    glow(c); c.g.fillStyle = e.color || '#cfe0ff'; c.g.globalAlpha = k * (e.str ?? .35);
-    const [x, y, w, h] = e.area; c.g.fillRect(x, y, w, h);
+    glow(c);
+    const [x, y, w, h] = e.area, gr = c.g.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, e.color || '#cfe0ff'); gr.addColorStop(.55, e.color || '#cfe0ff'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.g.fillStyle = gr; c.g.globalAlpha = k * (e.str ?? .35); c.g.fillRect(x, y, w, h);
     normal(c);
   },
   // a tiny person: walks with a four-pose stride and swinging arms, can stop to glance around, carry a lantern,

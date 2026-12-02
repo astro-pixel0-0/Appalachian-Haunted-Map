@@ -48,7 +48,7 @@ function makeParticles(id) {
   let seed = 29;
   for (const ch of id) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
   const random = () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296);
-  return Array.from({length: 100}, () => [random(), random(), random(), random()]);
+  return Array.from({length: 160}, () => [random(), random(), random(), random()]);
 }
 function fogRibbon(color) {
   const tile = document.createElement('canvas');
@@ -67,7 +67,7 @@ function fogRibbon(color) {
   return tile;
 }
 
-const counts = {fireflies: 19, rain: 96, snow: 75, leaves: 28, dust: 32, stars: 30, ash: 34};
+const counts = {fireflies: 19, rain: 150, snow: 75, leaves: 28, dust: 32, stars: 30, ash: 34};
 const leafColors = ['#d58947','#c15e36','#e1ac5b'];
 
 function atmosphere(g, scene, particles, phase, scale) {
@@ -82,11 +82,11 @@ function atmosphere(g, scene, particles, phase, scale) {
       const cycles = kind === 'rain' ? 9 + depth*3 : 1 + depth;
       const travel = (v + phase*cycles) % 1;
       const wind = Math.sin(a*2 + s*TAU);
-      const drift = kind === 'rain' ? -60*travel + 2*wind
+      const drift = kind === 'rain' ? (-60 - 12*Math.sin(a*2 + u*3))*travel + 2*wind
         : (5+7*k)*wind + (3+3*k)*Math.sin(a*(3+depth)+u*TAU) + 24*travel;
       x = snap((x + drift + W) % W, scale);
       y = snap(travel * (H+24) - 12, scale);
-      g.globalAlpha = .25 + .53*k;
+      g.globalAlpha = (kind === 'rain' ? .12 + .4*k : .25 + .53*k);
       if (kind === 'rain') {
         g.fillStyle = '#9eafc5';
         const tail = 3 + depth*2;
@@ -152,12 +152,21 @@ function warpRegions(g, img, regions, a, scale) {
       g.drawImage(img, r.x, r.y, r.w, r.h, r.x + dx, r.y + dy, r.w, r.h);
       continue;
     }
+    if (r.t === 'flap') { // columns lift and drop in proportion to the distance from the root: a beating wing
+      const w = r.cw || 2;
+      for (let x = r.x; x < r.x + r.w; x += w) {
+        const t = (x - r.x) / r.w, dy = snap(r.amp * Math.pow(r.root === 'right' ? 1 - t : t, 1.3) * (Math.sin(a * r.cycles + ph - t * 1.2) + .3 * Math.sin(a * 2 * r.cycles + ph)), scale);
+        g.drawImage(img, x, r.y, Math.min(w, r.x + r.w - x), r.h, x, r.y + dy, Math.min(w, r.x + r.w - x), r.h);
+      }
+      continue;
+    }
     const step = r.step || 2, q = r.w / 4;
     for (let row = r.y; row < r.y + r.h; row += step) {
       const t = (row - r.y) / r.h, hh = Math.min(step, r.y + r.h - row);
       // 'hang' grows toward the free end (moss, hanging leaves); the default is strongest in the middle
-      const env = r.env === 'hang' ? Math.min(1, t * 1.4) * (t > .8 ? (1 - t) / .2 : 1) : Math.sin(Math.PI * t) ** .6;
-      const sway = r.amp * env * (Math.sin(a * r.cycles + row * (r.k ?? .06) + ph) + .35 * Math.sin(a * (2 * r.cycles + 1) - row * .11 + ph));
+      const env = r.env === 'top' ? (1 - t) ** 1.2 : r.env === 'hang' ? Math.min(1, t * 1.4) * (t > .8 ? (1 - t) / .2 : 1) : Math.sin(Math.PI * t) ** .6;
+      const gust = r.gust ? 1 + r.gust * Math.sin(a * r.gust2 + ph) : 1;
+      const sway = gust * r.amp * env * (Math.sin(a * r.cycles + row * (r.k ?? .06) + ph) + .35 * Math.sin(a * (2 * r.cycles + 1) - row * .11 + ph));
       // the outer quarters move less, so the edges of a region do not tear away from their neighbours
       for (const [x0, x1, w] of [[r.x, r.x + q, .4], [r.x + q, r.x + 3 * q, 1], [r.x + 3 * q, r.x + r.w, .4]]) {
         g.drawImage(img, x0, row, x1 - x0, hh, x0 + snap(sway * w, scale), row, x1 - x0, hh);
@@ -166,10 +175,38 @@ function warpRegions(g, img, regions, a, scale) {
   }
 }
 
+// The foreground layer with bands of grass that ripple: wind runs along x as a travelling wave; the roots stay put.
+function drawGrass(g, img, bands, a, scale) {
+  let top = Math.min(...bands.map(b => b.y));
+  g.drawImage(img, 0, 0, W, top, 0, 0, W, top);
+  const rest = [];
+  for (const b of bands) rest.push(b);
+  const covered = new Uint8Array(H);
+  for (const b of bands) {
+    const step = 3, sw = 40;
+    for (let row = b.y; row < Math.min(H, b.y + b.h); row += step) {
+      const t = (row - b.y) / b.h, env = (1 - t) ** 1.3, hh = Math.min(step, b.y + b.h - row);
+      for (let r = 0; r < hh; r++) covered[row + r] = 1;
+      for (let x = 0; x < W; x += sw) {
+        const inx = x >= b.x && x < b.x + b.w;
+        const sway = inx ? b.amp * env * (Math.sin(a * b.cycles - x * .011 + row * .05) + .4 * Math.sin(a * (2 * b.cycles + 1) - x * .02)) : 0;
+        g.drawImage(img, x, row, sw, hh, x + snap(sway, scale), row, sw, hh);
+      }
+    }
+  }
+  // rows between and below bands that were not drawn above
+  let y = top;
+  while (y < H) {
+    if (covered[y]) { y++; continue; }
+    let y2 = y; while (y2 < H && !covered[y2]) y2++;
+    g.drawImage(img, 0, y, W, y2 - y, 0, y, W, y2 - y); y = y2;
+  }
+}
+
 export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
   const total = scene.seconds * ART_FPS;
   const phase = (frame % total) / total, a = phase * TAU;
-  const fx = {g, scale, phase, f: frame % total, total};
+  const fx = {g, scale, phase, f: frame % total, total, art};
   g.save();
   g.imageSmoothingEnabled = false;
   g.drawImage(art[0],0,0);
@@ -191,7 +228,7 @@ export function drawFrame(g, scene, art, particles, fog, frame, scale = 1) {
     g.globalAlpha = 1;
   }
   drawEffects(fx, scene.fx, 'back');
-  g.drawImage(art[1],0,0);
+  if (scene.grass) drawGrass(g, art[1], scene.grass, a, scale); else g.drawImage(art[1],0,0);
   atmosphere(g, scene, particles, phase, scale);
   drawEffects(fx, scene.fx, 'front');
   g.restore();
