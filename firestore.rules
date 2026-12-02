@@ -61,7 +61,7 @@ service cloud.firestore {
     function isFriend(a, b) { return exists(/databases/$(db)/documents/users/$(a)/friends/$(b)); }
     function profileScene(id) {
       return id in [
-          'firewatch', 'mothman', 'mothman-lite', 'rainy-cabin', 'lost-highway', 'first-contact', 'blue-ridge', 'the-asylum', 'black-hollow-mine',
+          'firewatch', 'mothman', 'rainy-cabin', 'lost-highway', 'first-contact', 'blue-ridge', 'the-asylum', 'black-hollow-mine',
           'silent-church', 'the-signal', 'forgotten-town', 'autumn-creek', 'winter-hollow', 'classified-facility', 'midnight-lake'];
     }
     function validProfile() {
