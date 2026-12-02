@@ -1,10 +1,9 @@
-import {drawMothmanLite} from './mothman-lite.js';
 import {sceneFx, sceneWarp, sceneGrass} from './fx-data.js';
 
 // Art coordinates are in the original 960 × 360 composition.
 export const scenes = new Map([
   ['firewatch', {name: 'Firewatch', seconds: 24, focus: 22, detail: ['cloud',356,3], mist: [173,'#e0b1af'], motes: 'fireflies', light: [147,143,'#ffc478']}],
-  ['mothman', {name: 'Mothman', seconds: 20, focus: 77, draw: drawMothmanLite}],
+  ['mothman', {name: 'Mothman', seconds: 22, focus: 77, detail: ['water',251,236], mist: [201,'#8295a9'], light: [740,52,'#d94e44']}],
   ['rainy-cabin', {name: 'Rainy Cabin', seconds: 18, focus: 24, detail: ['window',121,126], mist: [212,'#8caeae'], motes: 'rain'}],
   ['lost-highway', {name: 'Lost Highway', seconds: 20, focus: 82, detail: ['neon',901,11], mist: [195,'#82aca4']}],
   ['first-contact', {name: 'First Contact', seconds: 26, focus: 22, detail: ['beam',190,135], motes: 'fireflies'}],
