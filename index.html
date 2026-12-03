@@ -63,10 +63,19 @@ main{flex:1;position:relative;min-width:0;min-height:0}
 .status{display:flex;gap:16px;align-items:center;margin:0 6px 6px;padding:3px 10px;background:#1a2027;font-size:12px;color:var(--mut)}.status b{color:var(--sag);font-weight:400}
 /* Small map overlay, independent of the category toolbar. */
 .marker-tools{position:absolute;left:8px;bottom:8px;z-index:5}
-#markerMode{display:grid;place-items:center;width:28px;height:28px;min-width:0;min-height:0;padding:0;margin:0}
-#markerOptions{position:absolute;bottom:100%;left:0;margin-bottom:3px;padding:3px;background:var(--gra)}
-#markerOptions button{display:block;width:100%;text-align:left;white-space:nowrap}
-#markerOptions [aria-pressed=true]{color:var(--sage);background:var(--lo)}
+#markerMode{display:flex;align-items:center;gap:8px;width:auto;height:40px;min-width:0;min-height:0;padding:0 11px 0 9px;margin:0;font:13px/1 var(--px);letter-spacing:.5px;text-transform:uppercase;box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),inset 2px 2px 0 #3a4552,inset -2px -2px 0 #171c23,2px 2px 0 rgba(0,0,0,.45)}
+#markerMode .spr{flex:none}
+.mcaret{width:0;height:0;border:4px solid transparent;border-bottom:5px solid currentColor;border-top:0;opacity:.7;transition:transform .12s}
+#markerMode[aria-expanded=true] .mcaret{transform:rotate(180deg)}
+#markerMode.active{color:#ffd9dc;background:#3a2427;box-shadow:inset 0 0 0 2px var(--blo),2px 2px 0 rgba(0,0,0,.45)}
+#markerOptions{position:absolute;bottom:100%;left:0;margin-bottom:5px;padding:4px;min-width:176px;background:var(--gra);box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo),0 4px 0 rgba(0,0,0,.4)}
+#markerOptions button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;margin:0 0 3px;padding:0 10px;text-align:left;white-space:nowrap;font-size:14px}
+#markerOptions button:last-child{margin-bottom:0}
+#markerOptions button span{flex:1}
+#markerOptions .mck{visibility:hidden;display:flex;color:var(--sag)}
+#markerOptions [aria-pressed=true]{color:#fff;background:#10141A;box-shadow:inset 0 0 0 2px var(--sag)}
+#markerOptions [aria-pressed=true] .mck{visibility:visible}
+@media (max-width:600px){#markerMode{height:44px}#markerOptions button{min-height:44px}}
 #hint{position:absolute;z-index:800;left:50%;transform:translateX(-50%);bottom:16px;background:var(--blo);color:#fff;padding:8px 14px;font-size:14px;display:none;border:1px solid var(--lo)}
 /* pixel tiles */
 .tl-px img,.tl-pxc img{image-rendering:pixelated}
@@ -1117,8 +1126,8 @@ body:has(#games.on) #fx{display:none}
    <div class="tbar"><span id="tico"></span><span class="ttl">MAP.EXE — Appalachia</span>
     <div class="seg" role="group" aria-label="Map style"><button id="stPx" class="on" aria-pressed="true" title="Pixel map in the site palette">Pixel</button><button id="stPc" aria-pressed="false" title="Pixel satellite map with real colors">Pixel color</button><button id="stDt" aria-pressed="false" title="Normal detailed map">Detailed</button></div><div class="seg mtools" role="group" aria-label="Map tools"><button id="areaBtn" aria-pressed="true" title="Show or hide the red border of the Appalachian states">▭ Border</button><button id="locBtn" aria-pressed="false" title="Show my location">Me</button><button id="liveBtn" title="Start a live stream from your location">● Go live</button><button id="admLocBtn" hidden aria-pressed="false" title="Admin: show or hide everyone's shared location">Users</button></div></div>
    <div class="chips" id="chips"></div>
-   <div class="mapbox sunken"><div id="map"></div><div class="marker-tools"><button class="b" type="button" id="markerMode" aria-label="Report markers: All" title="Report markers: All" aria-expanded="false" aria-controls="markerOptions"></button><div id="markerOptions" class="raised" role="group" aria-label="Report markers" hidden></div></div><div id="hint"></div></div>
-   <div class="status sunken"><span><b>●</b> <span id="cnt">0</span> reports in view</span><span id="zm">Zoom 7</span></div>
+   <div class="mapbox sunken"><div id="map"></div><div class="marker-tools"><button class="b s" type="button" id="markerMode" aria-label="Report markers: All" title="Report markers: All" aria-expanded="false" aria-controls="markerOptions"></button><div id="markerOptions" class="raised" role="group" aria-label="Report markers" hidden></div></div><div id="hint"></div></div>
+   <div class="status sunken"><span><b>●</b> <span id="cnt">0</span> <span id="cntw">reports</span> in view</span><span id="zm">Zoom 7</span></div>
   </div>
  </section>
  <section class="view" id="groups" data-title="GROUPS.EXE"></section>
@@ -1628,9 +1637,17 @@ $('#chips').onclick = e => { const c = e.target.closest('.chip'); if (!c) return
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); render(); };
 
 const markerToggle = $('#markerMode'), markerOptions = $('#markerOptions');
-markerToggle.innerHTML = sprite('pin', 14);
+const markerIcons = {all:'pin', mine:'pencil', favorites:'heart', hidden:'noentry'};
+let paintedMarkerMode;
+function paintMarkerToggle() {
+  if (paintedMarkerMode === markerMode) return;
+  paintedMarkerMode = markerMode;
+  markerToggle.innerHTML = `${sprite(markerIcons[markerMode], 20)}<span>${markerModes[markerMode]}</span><i class="mcaret" aria-hidden="true"></i>`;
+  markerToggle.classList.toggle('active', markerMode !== 'all');
+}
+paintMarkerToggle();
 markerOptions.innerHTML = Object.entries(markerModes).map(([key,label]) =>
-  `<button type="button" class="b s" data-marker-mode="${key}">${label}</button>`).join('');
+  `<button type="button" class="b s" data-marker-mode="${key}">${sprite(markerIcons[key], 16)}<span>${label}</span><i class="mck">${sprite('check', 12)}</i></button>`).join('');
 function openMarkerOptions(open) {
   markerOptions.hidden = !open;
   markerToggle.setAttribute('aria-expanded', String(open));
@@ -1662,6 +1679,7 @@ markerToggle.parentElement.onfocusout = e => {
 function render() {
   cluster.clearLayers();
   markerToggle.title = 'Report markers: '+markerModes[markerMode];
+  paintMarkerToggle();
   markerToggle.setAttribute('aria-label', markerToggle.title);
   for (const option of markerOptions.children) option.setAttribute('aria-pressed', String(option.dataset.markerMode === markerMode));
   const visible = data.filter(s => {
@@ -1674,7 +1692,7 @@ function render() {
     atlas.marker([s.lat, s.lon], {icon: atlas.divIcon({className: '', html: `<div class="mk${s.id === selId ? ' sel' : ''}${s.priv ? ' priv' : ''}"${s.priv ? ' title="Private property"' : ''}>${catIco(s.category, 32)}</div>`, iconSize: [40, 40]}), title: s.title})
       .on('click', () => showSighting(s)).addTo(cluster);
   });
-  $('#cnt').textContent = visible.length;
+  $('#cnt').textContent = visible.length; $('#cntw').textContent = visible.length === 1 ? 'report' : 'reports';
 }
 let selId = null;
 // Reports are cached for the whole visit: each 1° latitude band is downloaded once,
