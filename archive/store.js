@@ -1,4 +1,4 @@
-import {collection, deleteDoc, doc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {collection, deleteDoc, deleteField, doc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {referenceFiles} from './catalog.js';
 
 export function archiveStore(db, uid) {
@@ -6,6 +6,17 @@ export function archiveStore(db, uid) {
   const favorites = collection(db, 'users', uid, 'archiveFavorites');
   const scoped = (field, value) => query(files, where(field, '==', value));
   const rows = snap => snap.docs.map(d => ({...d.data(), id:d.id}));
+  function updateVersion(file, changes) {
+    const ref = doc(files, file.id);
+    return runTransaction(db, async tx => {
+      const current = (await tx.get(ref)).data();
+      const sameRevision = current?.updatedAt ? !!file.updatedAt && current.updatedAt.isEqual(file.updatedAt) : !file.updatedAt;
+      if (!current || current.status !== file.status || !sameRevision) {
+        throw new Error('This file has changed. Close this form and open the current version.');
+      }
+      tx.update(ref, changes);
+    });
+  }
   return {
     listen(scope, receive, failed) {
       const target = {catalog:scoped('status','published'), mine:scoped('authorID',uid),
@@ -16,8 +27,12 @@ export function archiveStore(db, uid) {
     submit(id, data) {
       return setDoc(doc(files,id), {...data, authorID:uid, createdAt:serverTimestamp(), status:'pending', grade:'reported'});
     },
-    review(id, status, grade, reason) {
-      return updateDoc(doc(files,id), {status,grade,reason,reviewedAt:serverTimestamp()});
+    revise(file, data) {
+      return updateVersion(file, {...data, status:'pending', grade:'reported', updatedAt:serverTimestamp(),
+        reason:deleteField(), reviewedAt:deleteField()});
+    },
+    review(file, status, grade, reason) {
+      return updateVersion(file, {status,grade,reason,reviewedAt:serverTimestamp()});
     },
     async favorite(id, save) {
       const ref = doc(favorites,id);

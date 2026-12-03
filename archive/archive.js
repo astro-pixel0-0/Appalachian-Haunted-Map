@@ -22,7 +22,7 @@ export function mountArchive(root,ctx,initialId='') {
   const pageSize=30;
   const btn=(action,label,glyph)=>`<button type="button" data-do="${action}">${glyph?icon(glyph):''}${label}</button>`;
   const menus=[
-    ['File',[['submit','Submit a file','write'],...(admin?[['install','Install reference files','cabinet']]:[])]],
+    ['File',[['submit','Add record','write'],...(admin?[['install','Install reference files','cabinet']]:[])]],
     ['Edit',[['favorite','Toggle favorite','star']]],
     ['View',[['catalog','All files','cabinet'],['favorites','Favorites','star'],['mine','My submissions','file'],...(admin?[['queue','Review queue','folder']]:[])]],
     ['Search',[['find','Find files…','search'],['clear','Clear filters']]],
@@ -33,7 +33,7 @@ export function mountArchive(root,ctx,initialId='') {
   <header class="arc-mast"><div class="arc-emblem">${icon('cabinet',48)}</div><div><h1>Appalachian Research Database</h1><p>Field records &amp; regional folklore</p></div></header>
   <div class="arc-tools"><label class="arc-find">${icon('search')}<input type="search" aria-label="Search archive files" placeholder="Search files, places, sources…" autocomplete="off"></label>
   <select aria-label="Filter by classification"><option value="">All classifications</option>${Object.entries(grades).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select>
-  ${btn('submit','Submit file','write')}</div>
+  ${btn('submit','Add record','write')}</div>
   <nav class="arc-mobile" aria-label="Archive panes">${['Directory','Records','Dossier'].map(n=>`<button data-pane="${n.toLowerCase()}">${n}</button>`).join('')}</nav>
   <div class="arc-work"><aside class="arc-tree"><h2>Directory</h2><div class="arc-tree-inner"><details open><summary>${icon('cabinet')}Research archive</summary><div class="arc-branches">
     <button data-dir="catalog">${icon('folder')}All files</button>${Object.entries(categories).map(([k,n])=>`<button data-cat="${k}">${icon('folder')}${n}</button>`).join('')}</div></details>
@@ -70,6 +70,7 @@ export function mountArchive(root,ctx,initialId='') {
     <h4>Sources</h4><ul class="arc-sources">${f.sources.map(s=>{const url=httpLink(s.url);return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`:esc(s.label)}</li>`;}).join('')}</ul>
     ${f.status!=='published'?`<p class="arc-review-status">${esc(statusNames[f.status])}${f.reason?' · '+esc(f.reason):''}</p>`:''}
     <div class="arc-actions">${f.point?btn('map','Show on map','folder'):''}${f.status==='published'?btn('discussion','Campfire Talk','file')+btn('favorite',saved.has(f.id)?'Remove favorite':'Save favorite','star'):''}
+    ${f.authorID===uid && ['pending','rejected'].includes(f.status)?btn('revise',f.status==='rejected'?'Revise and resubmit':'Edit my record','write'):''}
     ${admin&&f.status==='pending'?btn('approve','Publish','file')+btn('reject','Decline'):''}</div></div>`;
   }
   function draw() {
@@ -92,6 +93,7 @@ export function mountArchive(root,ctx,initialId='') {
     const currentScope=scope==='favorites'?'catalog':scope, pending=!ready.has(currentScope)&&!errors.has(currentScope);
     const group=category?categories[category]:groups[scope];
     el('#arc-list-title').textContent=group;
+    el('.arc-index th:last-child').textContent=scope==='mine'||scope==='queue'?'Status':'Class';
     el('tbody').innerHTML=shown.map(f=>`<tr data-row="${esc(f.id)}" class="${selected===f.id?'arc-selected':''}"><td><button data-file="${esc(f.id)}" aria-pressed="${selected===f.id}">${icon('file')}<span><small>${esc(fileCode(f))}</small>${esc(f.title)}</span></button></td><td><span class="arc-chip" data-grade="${esc(f.grade)}">${esc(f.status==='published'?grades[f.grade]:statusNames[f.status])}</span></td></tr>`).join('');
     const empty=el('.arc-index .arc-empty');empty.hidden=!!shown.length;
     empty.textContent=pending?'Reading files…':errors.has(currentScope)?'Files unavailable. Use Retry below.':scope==='favorites'&&!term?'No saved files in this selection.':'No files match this selection.';
@@ -134,13 +136,17 @@ export function mountArchive(root,ctx,initialId='') {
     if(next==='mine'||next==='queue')watch(next);
     pane('records');draw();
   }
-  function runSubmit(){
+  function runSubmit(file){
     if(!ctx.canPost())return;
-    const id=store.newId();
+    const id=file?.id || store.newId();
     submitForm(ctx,async values=>{
-      await store.submit(id,values);if(!active)return;
-      resetFilters();changeScope('mine');requested=id;message='Submitted for review.';draw();
-    });
+      if(file)await store.revise(file,values);
+      else await store.submit(id,values);
+      if(!active)return;
+      resetFilters();changeScope('mine');requested=id;
+      message=file?.status==='pending'?'Changes saved for review.':'Submitted for review.';
+      draw();
+    },category,file);
   }
   function resetFilters(){
     term='';grade='';category='';requested='';page=1;el('input[type=search]').value='';el('.arc-tools select').value='';
@@ -177,6 +183,7 @@ export function mountArchive(root,ctx,initialId='') {
       switch(action){
         case 'catalog':case 'favorites':case 'mine':case 'queue':changeScope(action);break;
         case 'submit':runSubmit();break;
+        case 'revise':if(f?.authorID===uid && ['pending','rejected'].includes(f.status))runSubmit(f);break;
         case 'guide':guide();break;
         case 'prev':case 'next':page+=action==='next'?1:-1;selected='';draw();el('.arc-list-scroll').scrollTop=0;break;
         case 'find':pane('records');el('input[type=search]').focus();break;
@@ -189,7 +196,7 @@ export function mountArchive(root,ctx,initialId='') {
         case 'map':if(f?.point)ctx.onMap(f);break;
         case 'discussion':if(f?.status==='published')talk(f);break;
         case 'approve':case 'reject':
-          if(f&&admin&&ctx.canPost())reviewForm(ctx,f.title,action==='approve',async(...args)=>{await store.review(f.id,...args);message=args[0]==='published'?'File published.':'Submission declined.';draw();});break;
+          if(f&&admin&&ctx.canPost())reviewForm(ctx,f.title,action==='approve',async(...args)=>{await store.review(f,...args);message=args[0]==='published'?'File published.':'Submission declined.';draw();});break;
         case 'install':if(admin&&ctx.canPost()){b.disabled=true;try{const n=await installReferences();message=n?`Installed ${n} reference files.`:'Reference files are up to date.';draw();}finally{b.disabled=false;}}break;
       }
     }catch{if(active)ctx.toast('Could not complete the archive action. Check your connection and permissions.');}

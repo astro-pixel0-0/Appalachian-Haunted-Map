@@ -28,7 +28,7 @@ service cloud.firestore {
     function archiveText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function archiveSource(v) {
       return v is map && v.keys().hasOnly(['label','url']) && archiveText(v.label, 1, 120)
-        && archiveText(v.url, 10, 800) && v.url.matches('https://[^ /]+/?.*');
+        && (v.url == '' || (archiveText(v.url, 10, 800) && v.url.matches('https://[^ /]+/?.*')));
     }
     function archiveRef(id) {
       return id in ['ref-mothman','ref-flatwoods','ref-weston','ref-spence-field','ref-engine-house',
@@ -44,7 +44,7 @@ service cloud.firestore {
     }
     function validFile(d) {
       return d.keys().hasOnly(['title','category','summary','location','point','timeline','sources','grade',
-          'status','authorID','createdAt','reviewedAt','reason'])
+          'status','authorID','createdAt','updatedAt','reviewedAt','reason'])
         && archiveText(d.title, 3, 100) && archiveText(d.summary, 15, 3000) && archiveText(d.location, 1, 100)
         && d.category in ['cryptids','legends','haunted','disappearances','history','unexplained','media','unsolved']
         && d.grade in ['reported','folklore','documented'] && d.status in ['pending','published','rejected']
@@ -56,9 +56,15 @@ service cloud.firestore {
     match /archive/{id} {
       allow read: if member() && (resource.data.status == 'published' || owner() || isAdmin());
       allow create: if verified() && validFile(request.resource.data) && request.resource.data.createdAt == request.time
-        && !request.resource.data.keys().hasAny(['reviewedAt','reason'])
+        && !request.resource.data.keys().hasAny(['updatedAt','reviewedAt','reason'])
         && ((id.matches('[A-Za-z0-9]{20}') && mine() && request.resource.data.status == 'pending' && request.resource.data.grade == 'reported')
           || (archiveRef(id) && isAdmin() && request.resource.data.authorID == 'archive-desk' && request.resource.data.status == 'published'));
+      allow update: if verified() && owner() && resource.data.status in ['pending','rejected']
+        && validFile(request.resource.data) && request.resource.data.status == 'pending'
+        && request.resource.data.grade == 'reported' && request.resource.data.updatedAt == request.time
+        && !request.resource.data.keys().hasAny(['reviewedAt','reason'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','category','summary','location',
+          'point','timeline','sources','grade','status','updatedAt','reviewedAt','reason']);
       allow update: if isAdmin() && validFile(request.resource.data) && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','grade','reviewedAt','reason'])
         && request.resource.data.reviewedAt == request.time
