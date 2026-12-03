@@ -98,6 +98,7 @@ function shape(kind,points,o){
 
 export function basemap(map,mode,name){
   if(map.base)map.native.removeLayer(map.base);
+  (map.refs||[]).forEach(l=>map.native.removeLayer(l));map.refs=[];
   const sources={
     Terrain:['https://a.tile.opentopomap.org/{z}/{x}/{y}.png','© OpenStreetMap contributors, SRTM | OpenTopoMap (CC-BY-SA)',17],
     Satellite:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}','Imagery © Esri and contributors',19],
@@ -107,4 +108,10 @@ export function basemap(map,mode,name){
   const pixel=mode!=='dt';
   map.base=new ol.layer.Tile({className:mode==='px'?'tl-px':mode==='pxc'?'tl-pxc':'map-detail',zIndex:-1,source:new ol.source.XYZ({url,attributions,maxZoom,tileSize:pixel?512:256,interpolate:!pixel})});
   map.native.addLayer(map.base);
+  // Satellite photos carry no names: lay Esri's reference tiles (roads, towns, borders) on top, kept crisp and unfiltered even in pixel mode
+  if(name==='Satellite'){
+    const ref=(path,z,className)=>new ol.layer.Tile({className,zIndex:z,source:new ol.source.XYZ({url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/'+path+'/MapServer/tile/{z}/{y}/{x}',maxZoom:19,tileSize:256,attributions:'Labels © Esri'})});
+    map.refs=[ref('World_Transportation',-.6,'map-roads'),ref('World_Boundaries_and_Places',-.5,'map-places')];
+    map.refs.forEach(l=>map.native.addLayer(l));
+  }
 }
