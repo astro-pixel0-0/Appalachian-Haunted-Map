@@ -1603,17 +1603,49 @@ $('#areaBtn').onclick = () => { areaOn = !areaOn; try { localStorage.setItem('ar
 areaSync();
 
 const chip = ([k, v]) => `<button class="chip" data-c="${k}">${catIco(k, 16)}${esc(v[1])}</button>`;
-$('#chips').innerHTML = `<button class="chip on" data-c="">All</button>` + Object.entries(CATS).filter(([, v]) => !v[3]).map(chip).join('') + `<button class="chip sepl" data-c="abandoned">${sprite('house', 16)}All abandoned</button>` + Object.entries(CATS).filter(([, v]) => v[3]).map(chip).join('');
+const markerModes = {all:'All', mine:'Mine', favorites:'Favorites', hidden:'Hidden'};
+let markerMode = 'all', markerFavorites = new Set();
+function restoreMarkerSettings(uid) {
+  markerMode = 'all';
+  markerFavorites = new Set();
+  if (uid) {
+    try {
+      const mode = localStorage.getItem('marker-mode:'+uid);
+      if (Object.hasOwn(markerModes, mode)) markerMode = mode;
+      markerFavorites = ls('marker-favorites:'+uid);
+    } catch {}
+  }
+  render();
+}
+$('#chips').innerHTML = `<button class="b s" style="flex:none;white-space:nowrap" id="markerMode" aria-haspopup="dialog">Markers: All</button><button class="chip on" data-c="">All</button>` + Object.entries(CATS).filter(([, v]) => !v[3]).map(chip).join('') + `<button class="chip sepl" data-c="abandoned">${sprite('house', 16)}All abandoned</button>` + Object.entries(CATS).filter(([, v]) => v[3]).map(chip).join('');
 $('#chips').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; filter = c.dataset.c || null;
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); render(); };
 
+$('#markerMode').onclick = () => {
+  sheet(`<h3>Report markers</h3><div class="acts">${Object.entries(markerModes).map(([key,label]) =>
+    `<button class="b s" data-marker-mode="${key}" aria-pressed="${markerMode===key}">${markerMode===key?'✓ ':''}${label}</button>`).join('')}</div>`);
+  $('#sheetBody [aria-pressed=true]')?.focus();
+  document.querySelectorAll('[data-marker-mode]').forEach(button => button.onclick = () => {
+    markerMode = button.dataset.markerMode;
+    if (user) try { localStorage.setItem('marker-mode:'+user.uid,markerMode); } catch {}
+    closePanel();
+    $('#markerMode').focus();
+  });
+};
 function render() {
   cluster.clearLayers();
-  data.filter(s => !filter || (filter === 'abandoned' ? isAb(s.category) : s.category === filter)).forEach(s => {
+  $('#markerMode').textContent = 'Markers: '+markerModes[markerMode];
+  const visible = data.filter(s => {
+    if (filter && !(filter === 'abandoned' ? isAb(s.category) : s.category === filter)) return false;
+    if (markerMode === 'mine') return !!user && s.authorID === user.uid;
+    if (markerMode === 'favorites') return markerFavorites.has(s.id);
+    return markerMode === 'all';
+  });
+  visible.forEach(s => {
     atlas.marker([s.lat, s.lon], {icon: atlas.divIcon({className: '', html: `<div class="mk${s.id === selId ? ' sel' : ''}${s.priv ? ' priv' : ''}"${s.priv ? ' title="Private property"' : ''}>${catIco(s.category, 32)}</div>`, iconSize: [40, 40]}), title: s.title})
       .on('click', () => showSighting(s)).addTo(cluster);
   });
-  $('#cnt').textContent = data.length;
+  $('#cnt').textContent = visible.length;
 }
 let selId = null;
 // Reports are cached for the whole visit: each 1° latitude band is downloaded once,
@@ -1849,10 +1881,21 @@ async function showSighting(s) {
    ${s.details ? `<p style="white-space:pre-wrap;line-height:1.55">${esc(s.details)}</p>` : ''}
    <div class="grid2 sunken"><div><span>Coordinates</span><b>${(+s.lat).toFixed(5)}, ${(+s.lon).toFixed(5)}</b></div><div><span>Weather now</span><b id="owx">…</b></div></div>
    ${isAb(s.category) ? '<p class="meta">' + sprite('warn', 14) + ' Abandoned places can be dangerous and are often private property. Never trespass.</p>' : ''}
+   <button class="b s" id="markerFavorite" aria-pressed="${markerFavorites.has(s.id)}">${markerFavorites.has(s.id)?'★ Remove favorite':'☆ Add to favorites'}</button>
    <div class="row"><button class="b" id="gpb">Go here together</button><button class="b s" id="dir">Directions</button></div>
    ${mine ? '<button class="b d" id="del">Delete report</button>' : '<div class="row"><button class="b d" id="rep">Report post</button><button class="b d" id="blk">Block user</button></div>'}
    ${wide() ? '' : '<button class="b s" id="cl">Close</button>'}`);
   if ($('#cl')) $('#cl').onclick = closePanel;
+  const favoriteButton = $('#markerFavorite'), viewerUid = user?.uid;
+  favoriteButton.onclick = () => {
+    if (!viewerUid || user?.uid !== viewerUid) return;
+    const saved = !markerFavorites.has(s.id);
+    if (saved) markerFavorites.add(s.id); else markerFavorites.delete(s.id);
+    try { ls('marker-favorites:'+viewerUid, markerFavorites); } catch {}
+    favoriteButton.setAttribute('aria-pressed',String(saved));
+    favoriteButton.textContent = saved?'★ Remove favorite':'☆ Add to favorites';
+    if (!saved && markerMode === 'favorites') closePanel(); else render();
+  };
   $('#gpb').onclick = () => { if (canPost()) newGroupSheet({place: s.title, lat: s.lat, lon: s.lon}); };
   $('#dir').onclick = () => window.open(`https://www.google.com/maps/dir/?api=1&destination=${(+s.lat).toFixed(6)},${(+s.lon).toFixed(6)}`, '_blank', 'noopener');
   if (isAdmin()) getDoc(doc(db, 'exact', s.id)).then(e => { if (!e.exists() || !$('#exa')) return; const v = e.data();
@@ -1959,7 +2002,7 @@ function verifySheet(sent) {
     if (user.emailVerified) { closeSheet(); profile(); } else $('#m').textContent = 'Not verified yet.'; };
 }
 handleActionLink();
-onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
+onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
 const pPanel = (title, body, extra = '', ic = '') => `<section class="panel win${/^ADMIN/.test(title) ? ' adm' : ''}"${extra}><div class="tbar">${ic ? sprite(ic, 14) : ''}<span>${title}</span></div><div class="pad">${body}</div></section>`;
 // ---------- access gate: the site is only for signed-in users with a verified email ----------
 let gateOpened = false;
