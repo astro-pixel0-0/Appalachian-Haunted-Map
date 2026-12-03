@@ -61,6 +61,12 @@ main{flex:1;position:relative;min-width:0;min-height:0}
 .mapbox{position:relative;flex:1;margin:6px;min-height:0;background:#151b1a;overflow:hidden}
 #map{position:absolute;inset:0;background:#151b1a}
 .status{display:flex;gap:16px;align-items:center;margin:0 6px 6px;padding:3px 10px;background:#1a2027;font-size:12px;color:var(--mut)}.status b{color:var(--sag);font-weight:400}
+/* Small map overlay, independent of the category toolbar. */
+.marker-tools{position:absolute;left:8px;bottom:8px;z-index:5}
+#markerMode{display:grid;place-items:center;width:28px;height:28px;min-width:0;min-height:0;padding:0;margin:0}
+#markerOptions{position:absolute;bottom:100%;left:0;margin-bottom:3px;padding:3px;background:var(--gra)}
+#markerOptions button{display:block;width:100%;text-align:left;white-space:nowrap}
+#markerOptions [aria-pressed=true]{color:var(--sage);background:var(--lo)}
 #hint{position:absolute;z-index:800;left:50%;transform:translateX(-50%);bottom:16px;background:var(--blo);color:#fff;padding:8px 14px;font-size:14px;display:none;border:1px solid var(--lo)}
 /* pixel tiles */
 .tl-px img,.tl-pxc img{image-rendering:pixelated}
@@ -1111,7 +1117,7 @@ body:has(#games.on) #fx{display:none}
    <div class="tbar"><span id="tico"></span><span class="ttl">MAP.EXE — Appalachia</span>
     <div class="seg" role="group" aria-label="Map style"><button id="stPx" class="on" aria-pressed="true" title="Pixel map in the site palette">Pixel</button><button id="stPc" aria-pressed="false" title="Pixel satellite map with real colors">Pixel color</button><button id="stDt" aria-pressed="false" title="Normal detailed map">Detailed</button></div><div class="seg mtools" role="group" aria-label="Map tools"><button id="areaBtn" aria-pressed="true" title="Show or hide the red border of the Appalachian states">▭ Border</button><button id="locBtn" aria-pressed="false" title="Show my location">Me</button><button id="liveBtn" title="Start a live stream from your location">● Go live</button><button id="admLocBtn" hidden aria-pressed="false" title="Admin: show or hide everyone's shared location">Users</button></div></div>
    <div class="chips" id="chips"></div>
-   <div class="mapbox sunken"><div id="map"></div><div id="hint"></div></div>
+   <div class="mapbox sunken"><div id="map"></div><div class="marker-tools"><button class="b" type="button" id="markerMode" aria-label="Report markers: All" title="Report markers: All" aria-expanded="false" aria-controls="markerOptions"></button><div id="markerOptions" class="raised" role="group" aria-label="Report markers" hidden></div></div><div id="hint"></div></div>
    <div class="status sunken"><span><b>●</b> <span id="cnt">0</span> reports in view</span><span id="zm">Zoom 7</span></div>
   </div>
  </section>
@@ -1617,24 +1623,47 @@ function restoreMarkerSettings(uid) {
   }
   render();
 }
-$('#chips').innerHTML = `<button class="b s" style="flex:none;white-space:nowrap" id="markerMode" aria-haspopup="dialog">Markers: All</button><button class="chip on" data-c="">All</button>` + Object.entries(CATS).filter(([, v]) => !v[3]).map(chip).join('') + `<button class="chip sepl" data-c="abandoned">${sprite('house', 16)}All abandoned</button>` + Object.entries(CATS).filter(([, v]) => v[3]).map(chip).join('');
+$('#chips').innerHTML = `<button class="chip on" data-c="">All</button>` + Object.entries(CATS).filter(([, v]) => !v[3]).map(chip).join('') + `<button class="chip sepl" data-c="abandoned">${sprite('house', 16)}All abandoned</button>` + Object.entries(CATS).filter(([, v]) => v[3]).map(chip).join('');
 $('#chips').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; filter = c.dataset.c || null;
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); render(); };
 
-$('#markerMode').onclick = () => {
-  sheet(`<h3>Report markers</h3><div class="acts">${Object.entries(markerModes).map(([key,label]) =>
-    `<button class="b s" data-marker-mode="${key}" aria-pressed="${markerMode===key}">${markerMode===key?'✓ ':''}${label}</button>`).join('')}</div>`);
-  $('#sheetBody [aria-pressed=true]')?.focus();
-  document.querySelectorAll('[data-marker-mode]').forEach(button => button.onclick = () => {
-    markerMode = button.dataset.markerMode;
-    if (user) try { localStorage.setItem('marker-mode:'+user.uid,markerMode); } catch {}
-    closePanel();
-    $('#markerMode').focus();
-  });
+const markerToggle = $('#markerMode'), markerOptions = $('#markerOptions');
+markerToggle.innerHTML = sprite('pin', 14);
+markerOptions.innerHTML = Object.entries(markerModes).map(([key,label]) =>
+  `<button type="button" class="b s" data-marker-mode="${key}">${label}</button>`).join('');
+function openMarkerOptions(open) {
+  markerOptions.hidden = !open;
+  markerToggle.setAttribute('aria-expanded', String(open));
+  if (open) markerOptions.querySelector('[aria-pressed=true]').focus();
+}
+markerToggle.onclick = () => openMarkerOptions(markerOptions.hidden);
+markerOptions.onclick = e => {
+  const button = e.target.closest('[data-marker-mode]');
+  if (!button) return;
+  markerMode = button.dataset.markerMode;
+  if (user) try { localStorage.setItem('marker-mode:'+user.uid,markerMode); } catch {}
+  openMarkerOptions(false);
+  render();
+  markerToggle.focus();
+};
+markerToggle.parentElement.onkeydown = e => {
+  if (e.key === 'Escape' && !markerOptions.hidden) {
+    e.stopPropagation();
+    openMarkerOptions(false);
+    markerToggle.focus();
+  }
+};
+document.addEventListener('pointerdown', e => {
+  if (!markerOptions.hidden && !markerToggle.parentElement.contains(e.target)) openMarkerOptions(false);
+});
+markerToggle.parentElement.onfocusout = e => {
+  if (!markerToggle.parentElement.contains(e.relatedTarget)) openMarkerOptions(false);
 };
 function render() {
   cluster.clearLayers();
-  $('#markerMode').textContent = 'Markers: '+markerModes[markerMode];
+  markerToggle.title = 'Report markers: '+markerModes[markerMode];
+  markerToggle.setAttribute('aria-label', markerToggle.title);
+  for (const option of markerOptions.children) option.setAttribute('aria-pressed', String(option.dataset.markerMode === markerMode));
   const visible = data.filter(s => {
     if (filter && !(filter === 'abandoned' ? isAb(s.category) : s.category === filter)) return false;
     if (markerMode === 'mine') return !!user && s.authorID === user.uid;
