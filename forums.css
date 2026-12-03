@@ -68,7 +68,7 @@
   font: 500 15px/1.15 var(--bbs-font); width: auto; margin: 0; min-height: 31px;
 }
 .bbs-nav #nt, .forum-shell #sd, .forum-compose #go { margin-left: auto; background: #475b4a; color: #eff7e9; }
-.bbs-icon-credit { align-self:center; padding:4px 7px; color:var(--label); font-size:12px; }
+.bbs-icon-credit { margin-left:auto; align-self:center; color:var(--label); font:400 12px var(--bbs-font); }
 .bbs-nav button:hover, .forum-shell .acts .lnk:hover { background: #40505d; }
 .bbs-nav button:active, .forum-shell .b:active, .forum-shell .acts .lnk:active { border-color: var(--edge) var(--bright) var(--bright) var(--edge); }
 .forum-strip {
@@ -122,7 +122,7 @@
 .forum-tools :is(input,select) { min-width: 0; margin: 0; padding: 5px; font-size: 16px; }
 .forum-tools select, .forum-compose select { border: 2px inset #637384; border-radius: 0; color-scheme: dark; }
 .forum-table th:nth-child(2) { width: 10%; }
-.forum-table th:nth-child(3) { width: 18%; }
+.forum-table th:nth-child(3) { width: 22%; }
 .forum-table :is(th,td):nth-child(2) { text-align: center; }
 .forum-entry-main, .forum-state { display: flex; align-items: center; gap: 10px; }
 .forum-entry-text { min-width: 0; }
@@ -191,4 +191,49 @@
   .forum-table :is(th,td):nth-child(3) { display:none; }
   .forum-table th:nth-child(2) { width:58px; }
   .forum-compact-date { display:inline; }
+}
+
+/* ---- board chips, folding index, thread rows ---- */
+.forum-chips { display:flex; gap:4px; padding:7px 7px 0; overflow-x:auto; scrollbar-width:thin; scrollbar-color:#697989 #232a33; }
+.forum-chips button {
+  flex:none; display:inline-flex; align-items:center; gap:6px; min-height:28px; margin:0; padding:3px 9px; cursor:pointer; white-space:nowrap;
+  color:#d6e2ec; background:#1f2832; border:1px solid; border-color:#566574 #0d141a #0d141a #566574; border-bottom:2px solid var(--tint,#6b7a88);
+  font:500 14px/1.1 var(--bbs-font); width:auto;
+}
+.forum-chips button small { color:var(--label); font-size:12px; font-variant-numeric:tabular-nums; }
+.forum-chips button:hover { background:#2e3a45; }
+.forum-chips button[aria-pressed=true] { background:#3a4a41; color:#fff; border-color:#0d141a #566574 #566574 #0d141a; }
+.forum-strip .forum-fold { margin-left:auto; min-height:24px; padding:2px 9px; font-size:13px; }
+.bbs-board-art.sm { width:32px; height:32px; background-position:calc(var(--icon) * -32px) 0; }
+.forum-entry { cursor:pointer; }
+.forum-entry:hover td { background:#2b3846; }
+.forum-entry.has-unread .forum-entry-title { color:#fff0b8; }
+.forum-unread { background:#6a5a22; color:#ffe8ac; }
+.forum-date small { display:block; color:var(--label); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.forum-date time { color:#d2dde6; }
+
+/* ---- topic page ---- */
+.forum-crumb-board { margin:0; padding:3px 9px; color:#dce5eb; background:#162029; border:0; border-left:3px solid var(--board-tint); font:500 14px/1.2 var(--bbs-font); cursor:pointer; }
+.forum-crumb-board:hover { text-decoration:underline; }
+.forum-topic-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:9px; color:var(--label); font-size:14px; }
+.forum-topic-meta time { color:var(--label); }
+.forum-topic-jump { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+.forum-post.is-op { border-left:3px solid var(--board-tint,#eed79c); }
+.forum-post.by-starter .forum-author { box-shadow:inset 3px 0 var(--board-tint,#eed79c); }
+#rc.near { color:#e8a4a8; }
+
+/* ---- phones: board index becomes compact cards ---- */
+@media(max-width:680px) {
+  .bbs-directory, .bbs-directory tbody { display:block; }
+  .bbs-directory thead { display:none; }
+  .bbs-directory tr { display:grid; grid-template-columns:auto auto minmax(0,1fr); align-items:baseline; column-gap:12px; border-top:1px solid #3c4855; }
+  .bbs-directory tr:first-child { border-top:0; }
+  .bbs-directory :is(th,td) { border:0; }
+  .bbs-directory td:first-child { grid-column:1 / -1; }
+  .bbs-directory td:is(:nth-child(2),:nth-child(3)) { width:auto; padding:0 0 7px 10px; text-align:left; font-size:13px; }
+  .bbs-directory td:nth-child(2)::before { content:'Topics '; color:var(--label); }
+  .bbs-directory td:nth-child(3)::before { content:'Posts '; color:var(--label); }
+  .bbs-directory td:last-child { width:auto; padding:0 8px 7px 0; text-align:right; font-size:13px; }
+  .bbs-directory td:last-child :is(button,small) { font-size:13px; }
+  .forum-topic-jump { margin-left:0; width:100%; }
 }
