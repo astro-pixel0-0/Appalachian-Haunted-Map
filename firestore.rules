@@ -23,10 +23,60 @@ service cloud.firestore {
       allow create: if verified() && mine() && request.resource.data.data.size() < 800000;
       allow delete: if owner() || isAdmin();
     }
+    // Archive files: source citations, optional regional map point and dated notes.
+    // Members submit pending files. Only an administrator decides their classification and release.
+    function archiveText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function archiveSource(v) {
+      return v is map && v.keys().hasOnly(['label','url']) && archiveText(v.label, 1, 120)
+        && archiveText(v.url, 10, 800) && v.url.matches('https://[^ /]+/?.*');
+    }
+    function archiveRef(id) {
+      return id in ['ref-mothman','ref-flatwoods','ref-weston','ref-spence-field','ref-engine-house',
+                    'ref-brown-mountain','ref-kentucky-discs','ref-andrews-bald'];
+    }
+    function releasedFile(id) {
+      return id is string && (archiveRef(id) || (id.matches('[A-Za-z0-9]{20}')
+        && get(/databases/$(db)/documents/archive/$(id)).data.status == 'published'));
+    }
+    function archivePoint(p) {
+      return p == null || (p is map && p.keys().hasOnly(['lat','lon']) && p.lat is number && p.lon is number
+        && p.lat >= 30 && p.lat <= 45.1 && p.lon >= -91.7 && p.lon <= -71.7);
+    }
+    function validFile(d) {
+      return d.keys().hasOnly(['title','category','summary','location','point','timeline','sources','grade',
+          'status','authorID','createdAt','reviewedAt','reason'])
+        && archiveText(d.title, 3, 100) && archiveText(d.summary, 15, 3000) && archiveText(d.location, 1, 100)
+        && d.category in ['cryptids','legends','haunted','disappearances','history','unexplained','media','unsolved']
+        && d.grade in ['reported','folklore','documented'] && d.status in ['pending','published','rejected']
+        && d.createdAt is timestamp && archiveText(d.authorID, 1, 128)
+        && archiveText(d.timeline, 0, 1800) && archivePoint(d.point)
+        && d.sources is list && d.sources.size() >= 1 && d.sources.size() <= 3 && archiveSource(d.sources[0])
+        && (d.sources.size() < 2 || archiveSource(d.sources[1])) && (d.sources.size() < 3 || archiveSource(d.sources[2]));
+    }
+    match /archive/{id} {
+      allow read: if member() && (resource.data.status == 'published' || owner() || isAdmin());
+      allow create: if verified() && validFile(request.resource.data) && request.resource.data.createdAt == request.time
+        && !request.resource.data.keys().hasAny(['reviewedAt','reason'])
+        && ((id.matches('[A-Za-z0-9]{20}') && mine() && request.resource.data.status == 'pending' && request.resource.data.grade == 'reported')
+          || (archiveRef(id) && isAdmin() && request.resource.data.authorID == 'archive-desk' && request.resource.data.status == 'published'));
+      allow update: if isAdmin() && validFile(request.resource.data) && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','grade','reviewedAt','reason'])
+        && request.resource.data.reviewedAt == request.time
+        && ((request.resource.data.status == 'published' && request.resource.data.reason == '')
+          || (request.resource.data.status == 'rejected' && archiveText(request.resource.data.reason, 1, 350)));
+      allow delete: if !archiveRef(id) && (owner() || isAdmin());
+    }
+    match /users/{uid}/archiveFavorites/{id} {
+      allow read: if member() && (request.auth.uid == uid || (isAdmin() && exists(/databases/$(db)/documents/deletion/$(uid))));
+      allow create: if verified() && request.auth.uid == uid && releasedFile(id)
+        && request.resource.data.keys().hasOnly(['savedAt']) && request.resource.data.savedAt == request.time;
+      allow delete: if request.auth != null && (request.auth.uid == uid || (isAdmin() && exists(/databases/$(db)/documents/deletion/$(uid))));
+    }
     match /threads/{id} {
       allow read: if member();
       allow create: if verified() && mine() && request.resource.data.title.size() <= 100 && request.resource.data.body.size() <= 2000
-        && (!('tag' in request.resource.data) || request.resource.data.tag in ['general', 'sightings', 'expeditions', 'evidence', 'legends', 'abandoned', 'offtopic']);
+        && (!('tag' in request.resource.data) || request.resource.data.tag in ['general', 'sightings', 'expeditions', 'evidence', 'legends', 'abandoned', 'offtopic'])
+        && (!('archiveId' in request.resource.data) || releasedFile(request.resource.data.archiveId));
       allow delete: if owner() || isAdmin();
       match /posts/{pid} {
         allow read: if member();

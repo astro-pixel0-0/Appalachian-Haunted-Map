@@ -992,6 +992,7 @@ body:has(#games.on) #fx{display:none}
 <link rel="stylesheet" href="./groups.css">
 <link rel="stylesheet" href="./profile-scenes/wallpaper.css">
 <link rel="stylesheet" href="./forums.css">
+<link rel="stylesheet" href="./archive/archive.css">
 </head>
 <body><div id="boot" aria-hidden="true"><div class="bt-scan"></div><div class="bt-box">
   <div class="bt-logo"><svg viewBox="0 0 12 12" width="48" height="48" shape-rendering="crispEdges" fill="#AAB8C5"><path d="M4 1h4v1h-4zM3 2h6v1h-6zM2 3h8v1h-8zM2 4h2v1h-2zM5 4h2v1h-2zM8 4h2v1h-2zM2 5h2v1h-2zM5 5h2v1h-2zM8 5h2v1h-2zM2 6h8v1h-8zM2 7h8v1h-8zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h1v1h-1zM4 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1z"/></svg>
@@ -1076,6 +1077,7 @@ body:has(#games.on) #fx{display:none}
  <button data-v="forum"><svg viewBox="0 0 8 8" width="22" height="22" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 0h8v1h-8zM0 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h4v1h-4zM7 2h1v1h-1zM0 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM7 4h1v1h-1zM0 5h8v1h-8zM1 6h2v1h-2zM0 7h1v1h-1z"/></svg><span>Forums</span></button>
  <button data-v="games"><svg viewBox="0 0 8 8" width="22" height="22" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h6v1h-6zM0 2h8v1h-8zM0 3h1v1h-1zM2 3h4v1h-4zM7 3h1v1h-1zM0 4h8v1h-8zM0 5h3v1h-3zM5 5h3v1h-3zM0 6h2v1h-2zM6 6h2v1h-2z"/></svg><span>Games</span></button>
  <button data-v="profile"><svg viewBox="0 0 8 8" width="22" height="22" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 0h4v1h-4zM1 1h6v1h-6zM1 2h6v1h-6zM2 3h4v1h-4zM1 5h6v1h-6zM0 6h8v1h-8zM0 7h8v1h-8z"/></svg><span>Profile</span></button>
+ <button data-v="archive"><i class="arc-icon" aria-hidden="true"></i><span>Archive</span></button>
  <div class="sp"></div>
  <button id="fab" aria-label="New report"><svg viewBox="0 0 8 8" width="22" height="22" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 0h2v1h-2zM3 1h2v1h-2zM3 2h2v1h-2zM0 3h8v1h-8zM0 4h8v1h-8zM3 5h2v1h-2zM3 6h2v1h-2zM3 7h2v1h-2z"/></svg><span>Report</span></button>
 </nav>
@@ -1091,6 +1093,7 @@ body:has(#games.on) #fx{display:none}
  </section>
  <section class="view" id="groups" data-title="GROUPS.EXE"></section>
  <section class="view" id="forum" data-title="FORUMS.EXE"></section>
+ <section class="view" id="archive" aria-label="Appalachian Research Database"></section>
  <section class="view" id="games" data-title="MINIGAMES.EXE"></section>
  <section class="view" id="profile" data-title="PROFILE.EXE"></section>
 </main>
@@ -1394,10 +1397,52 @@ $('#sheetBody').addEventListener('click', e => { if (e.target.closest('.shx')) c
   sb.addEventListener('pointermove', e => { if (y0 === null) return; const dy = Math.max(0, e.clientY - y0); sb.style.transform = `translateY(${dy}px)`; });
   const up = e => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; sb.style.transition = ''; sb.style.transform = ''; if (dy > 90) closeSheet(); };
   sb.addEventListener('pointerup', up); sb.addEventListener('pointercancel', up); })();
+let archiveStop, archiveSession = '', archiveGeneration = 0, archivePin, archivePinOwner;
+const archiveHash = () => /^#archive(?:=([a-zA-Z0-9-]{1,80}))?$/.exec(location.hash);
+function archiveOnMap(f) {
+  showView('mapv');
+  archivePin?.remove();
+  archivePinOwner = user?.uid;
+  const ll = [f.point.lat, f.point.lon], box = document.createElement('div');
+  box.innerHTML = `<b>${esc(f.title)}</b><p>${esc(f.location)} · Regional reference point</p>`;
+  if (f.status === 'published') {
+    const link = document.createElement('a'); link.href = '#archive=' + encodeURIComponent(f.id);
+    link.textContent = 'Open archive dossier'; box.append(link);
+  }
+  map.invalidateSize(); map.setView(ll, 11);
+  archivePin = atlas.marker(ll, {icon:atlas.divIcon({html:`<div class="mk find">${sprite('mark',28)}</div>`})})
+    .addTo(map).bindPopup(box).openPopup();
+}
+async function syncArchive(force = false) {
+  if (archivePin && archivePinOwner !== user?.uid) { archivePin.remove(); archivePin = null; }
+  const root = $('#archive'), hash = archiveHash();
+  const session = root.classList.contains('on') && user?.emailVerified ? user.uid : '';
+  if (!force && archiveSession === session) return;
+  archiveSession = session; const version = ++archiveGeneration;
+  archiveStop?.(); archiveStop = null; root.replaceChildren();
+  if (!session) return;
+  root.textContent = 'Opening archive…';
+  try {
+    const {mountArchive} = await import('./archive/archive.js');
+    if (version !== archiveGeneration) return;
+    archiveStop = mountArchive(root, {db, uid:session, admin:isAdmin(), esc, toast, sheet, closeSheet, canPost,
+      visible: f => !hidden.has(f.id) && !blocked.has(f.authorID), onMap:archiveOnMap,
+      openDiscussion: t => { showView('forum'); openThread(t); },
+      newDiscussion: f => { if (!canPost()) return; showView('forum'); newThreadSheet(f); }
+    }, hash?.[1]);
+  } catch {
+    if (version !== archiveGeneration) return;
+    root.innerHTML = '<p>Could not open the archive. <button class="b s">Retry</button></p>';
+    root.querySelector('button').onclick = () => syncArchive(true);
+  }
+}
 document.querySelectorAll('#rail button[data-v]').forEach(b => b.onclick = () => {
   if ($('#sheet').classList.contains('open') && !$('#sheet').dataset.lock) closeSheet();
   document.querySelectorAll('#rail button[data-v]').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
+  if (b.dataset.v !== 'archive' && archiveHash()) history.replaceState(null, '', location.pathname + location.search);
+  if (b.dataset.v !== 'mapv') { archivePin?.remove(); archivePin = null; }
+  syncArchive(b.dataset.v === 'archive');
   if (b.dataset.v !== 'groups' && !popGid) stopChat();
   if (b.dataset.v === 'mapv') map.invalidateSize(); if (b.dataset.v === 'groups') groupList(); if (b.dataset.v === 'games') gamesHome(); $('#obs').style.display = b.dataset.v === 'mapv' ? '' : 'none'; if (b.dataset.v === 'forum') forumList(); if (b.dataset.v === 'profile') profile();
 });
@@ -1898,6 +1943,7 @@ function gateSync() {
   const g = $('#gate'), body = $('#gateBody'); if (!g) return;
   const head = body.querySelector('.glogo').outerHTML;
   const ok = !!user && user.emailVerified;
+  syncArchive();
   g.classList.toggle('off', ok); document.body.classList.toggle('gated', !ok);
   if (ok) { if (!gateOpened) { gateOpened = true; loadSightings(); setTimeout(() => map.invalidateSize(), 60); } return; }
   gateOpened = false;
@@ -2553,6 +2599,8 @@ function editProfile(p0) {
 
 async function deleteMyProfileData() {
   const uid = user.uid;
+  const {removeArchiveData} = await import('./archive/store.js');
+  await removeArchiveData(db, uid);
   try { const fr = await getDocs(collection(db, `users/${uid}/friends`));
     for (const d of fr.docs) { await deleteDoc(doc(db, `users/${d.id}/friends`, uid)).catch(() => {}); await deleteDoc(d.ref).catch(() => {}); } } catch {}
   try { const rq = await getDocs(collection(db, `requests/${uid}/in`)); for (const d of rq.docs) await deleteDoc(d.ref).catch(() => {}); } catch {}
@@ -2697,6 +2745,7 @@ async function loadBans() {
     pd.onclick = async e => { const u = e.target.closest('u[data-purge]'); if (!u) return; const id = u.dataset.purge;
       try { const s2 = await getDocs(query(collection(db, 'sightings'), where('authorID', '==', id)));
         for (const d of s2.docs) { await deleteDoc(d.ref).catch(() => {}); await deleteDoc(doc(db, 'photos', d.id)).catch(() => {}); }
+        const {removeArchiveData} = await import('./archive/store.js'); await removeArchiveData(db, id);
         await deleteDoc(doc(db, 'users', id)).catch(() => {}); await deleteDoc(doc(db, 'deletion', id)); toast('Their data was removed. Delete the login itself in Firebase → Authentication.'); loadBans(); }
       catch { toast('Could not remove the data.'); } };
   } catch { pd.innerHTML = '<p class="err">Could not load (publish the latest rules).</p>'; }
@@ -2764,7 +2813,7 @@ async function readPostExtras(prefix) {
   }
   return {...(photo ? {attachmentImage:photo} : {}), ...(url ? {attachmentUrl:url} : {}), ...(signature ? {signature} : {}), ...(memberSince ? {memberSince} : {})};
 }
-function newThreadSheet() {
+function newThreadSheet(record) {
   if (!canPost()) return;
   sheet(`<div class="forum-compose"><h3>${forumGlyph('pencil', 24)} New thread</h3><label class="lbl" for="tg">Board</label><select id="tg">${FTAGS.map(([k, label]) => `<option value="${k}"${k === (fState.tag || 'general') ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
     <label class="lbl" for="t">Topic</label><input id="t" maxlength="100" placeholder="e.g. Strange lights over Spruce Knob last night">
@@ -2772,13 +2821,18 @@ function newThreadSheet() {
     ${postExtras('op')}<p class="meta">Start a line with “&gt; ” to quote.</p>
     <p class="err" id="e" role="status"></p><div class="acts"><button class="b" id="go">${forumGlyph('doc', 12)} Post thread</button><button class="b s" id="cx">Cancel</button></div></div>`);
   $('#cx').onclick = closeSheet;
+  const archiveId = typeof record?.id === 'string' && record.status === 'published' ? record.id : null;
+  if (archiveId) {
+    $('#t').value = record.title;
+    $('#tg').value = ['cryptids','legends','haunted'].includes(record.category) ? 'legends' : 'evidence';
+  }
   $('#go').onclick = async () => { const t = $('#t').value.trim(); if (t.length < 3) { $('#e').textContent = 'Topic is too short.'; return; }
     const submit = $('#go'), err = $('#e'), body = $('#b').value.trim().slice(0,2000), tag = $('#tg').value;
     submit.disabled = true;
     let extras;
     try { extras = await readPostExtras('op'); } catch (e) { err.textContent = e.message; submit.disabled = false; return; }
     if (!submit.isConnected || !$('#sheet').classList.contains('open')) return;
-    try { const ref = await addDoc(collection(db, 'threads'), {title: t, body, tag, authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp(), ...extras});
+    try { const ref = await addDoc(collection(db, 'threads'), {title: t, body, tag, authorID: user.uid, authorName: user.displayName || 'User', createdAt: serverTimestamp(), ...extras, ...(archiveId ? {archiveId} : {})});
       if (!submit.isConnected || !$('#sheet').classList.contains('open')) return;
       closeSheet(); sfx('success'); replyCounts.set(ref.id, 0); const g = await getDoc(ref); openThread({id: ref.id, ...g.data()}); }
     catch { err.textContent = 'Could not post.'; submit.disabled = false; } };
@@ -2933,7 +2987,7 @@ async function openThread(t) {
   watchForumBanner(null);
   const actions = `<button class="lnk" id="gr">Reply</button>${user && t.body ? '<button class="lnk" id="quote-op">Quote</button>' : ''}${mine ? '<button class="lnk red" id="dt">Delete thread</button>' : '<button class="lnk" id="rt">Report</button>'}`;
   el.innerHTML = `<div class="forum-shell"><nav class="forum-crumbs" aria-label="Forum navigation"><button class="b s" id="bk">← Back to threads</button><span aria-hidden="true">/</span>${forumTag(t.tag)}</nav>
-    <header class="forum-window forum-topic" style="--board-tint:${color}"><h2 tabindex="-1">${esc(t.title)}</h2></header>
+    <header class="forum-window forum-topic" style="--board-tint:${color}"><h2 tabindex="-1">${esc(t.title)}</h2>${typeof t.archiveId === 'string' && /^[A-Za-z0-9-]{1,80}$/.test(t.archiveId) ? `<a href="#archive=${esc(t.archiveId)}">Open archive dossier</a>` : ''}</header>
     ${forumPost(t, op, t.body, 0, true, actions)}
     <div class="forum-strip forum-reply-heading">${forumGlyph('chat', 12)}<h3 id="rh">Replies</h3></div>
     <div id="pl">${forumState('hourglass', 'Loading replies', '')}</div>
@@ -4963,12 +5017,14 @@ function mountChat(box, g, readonly) {
 
 function route() {
   const h = location.hash;
-  if (h.startsWith('#chat=')) chatWindow(h.slice(6).replace(/[^A-Za-z0-9]/g, ''));
+  if (archiveHash()) showView('archive');
+  else if (h.startsWith('#chat=')) chatWindow(h.slice(6).replace(/[^A-Za-z0-9]/g, ''));
   else if (h.startsWith('#join=')) joinByCode(h);
   else if (h.startsWith('#haunt=')) { const id = h.slice(7).replace(/[^A-Za-z0-9]/g, ''); history.replaceState(null, '', location.pathname); showView('games'); if (id) joinRoom(id); }
 }
 
 // ---------- admin ----------
+window.addEventListener('hashchange', () => { if (archiveHash()) showView('archive'); });
 // every time the admin deliberately opens someone's exact location it is written to an append-only log (the admin can't edit or delete it from the site)
 function admLog(kind, target, name, ref = '') {
   if (!isAdmin()) return; addDoc(collection(db, 'adminlog'), {at: serverTimestamp(), kind, target: target || '', name: (name || '').slice(0, 30), ref: (ref || '').slice(0, 60)}).catch(() => {});
