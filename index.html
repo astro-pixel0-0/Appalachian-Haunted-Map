@@ -2519,7 +2519,7 @@ function editProfile(p0) {
    <label class="lbl" for="pb">About you</label><textarea id="pb" maxlength="300" placeholder="Favourite haunts, what you hunt for, gear…">${esc(p.bio || '')}</textarea><div class="pe-cnt" id="pb-c"></div>
    <span class="lbl">Avatar</span><div class="fl"><span id="avp"></span><div class="grow"><input type="file" id="pa" accept="image/*" aria-label="Choose avatar"><button class="b s" id="par" style="width:auto">Remove</button></div></div>
    </div><div class="pe-sec" data-s="look">
-   <span class="lbl">Frame</span><div class="frames" id="frs">${FRAMES.map(([k, label, an], i) => `${an && !FRAMES[i - 1][2] ? '<b class="sublbl">Animated</b>' : ''}<label><input type="radio" name="frame" value="${k}"${k === fr ? ' checked' : ''}><span class="fr fr-${k} sm"><div><div class="av">${sprite('ghost', 22)}</div></div></span>${esc(label)}</label>`).join('')}</div>
+   <span class="lbl">Frame</span><div class="frames" id="frs">${FRAMES.map(([k, label]) => `<label><input type="radio" name="frame" value="${k}"${k === fr ? ' checked' : ''}><span class="fr fr-${k} sm"><div><div class="av">${sprite('ghost', 22)}</div></div></span>${esc(label)}</label>`).join('')}</div>
    <span class="lbl" id="background-label">Background</span>
    <div class="bgs" id="bgs" role="radiogroup" aria-labelledby="background-label">
      ${scenes.has(p.bg) ? `<label><input type="radio" name="bg" value="${p.bg}" checked><span class="bgt"><img alt="" src="${artURL(p.bg, 'preview')}"></span>Current banner · ${esc(scenes.get(p.bg).name)}</label>` : ''}
