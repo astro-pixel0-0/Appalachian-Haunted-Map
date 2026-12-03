@@ -294,6 +294,30 @@ a.prof{color:var(--fro);text-decoration:none;border-bottom:1px dotted var(--ste)
 .tilt1{left:0;transform:rotate(-14deg)}.tilt2{left:46px;transform:rotate(2deg);top:2px!important}.tilt3{left:92px;transform:rotate(16deg)}
 .hlogo{font-family:'Silkscreen',var(--px);font-size:40px;letter-spacing:4px;margin:0;color:var(--ink);text-shadow:3px 3px 0 var(--blo)}
 .hbtns{margin:12px 0 6px}.hbtns .b{flex:1 1 150px;width:auto}
+/* hub polish: felt backdrop, floating cards, captions, card guide, invite badge, locked slots */
+#games:not(:has(>.gtable)){background-image:radial-gradient(ellipse at 50% -10%,rgba(127,168,138,.13),transparent 62%),repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 2px,transparent 2px 4px)}
+.gh .ghero{position:relative;padding:16px;background:radial-gradient(ellipse at 18% 45%,rgba(127,168,138,.2),transparent 58%),linear-gradient(180deg,#1b2724,#161f1d);box-shadow:inset 0 0 0 2px #0f1513,inset 0 0 0 3px #2c3b36}
+@keyframes gfloat{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@keyframes gglow{0%,90%,100%{opacity:1}92%{opacity:.62}94%{opacity:1}97%{opacity:.8}}
+.glogo .hcard{animation:gfloat 4.2s ease-in-out infinite}.glogo .tilt2{animation-delay:-1.4s}.glogo .tilt3{animation-delay:-2.8s}
+.gh .hlogo{animation:gglow 7s steps(1,end) infinite}
+.gchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.gchips span{padding:2px 8px;background:#10141A;border:1px solid #3c4855;font:12px/1.5 var(--px);letter-spacing:.5px;color:var(--fro)}
+.gh .hbtns{gap:8px}.gh .hbtns .b{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:56px;padding:8px 12px;text-align:left}
+.gh .hbtns .b>span{display:block;line-height:1.2}.gh .hbtns .b small{display:block;margin-top:2px;font-size:12px;font-weight:400;opacity:.78}
+.gh .hbtns .b:hover{filter:brightness(1.12)}.gh .hbtns .b:active{transform:translateY(1px)}
+.glinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.glinks .lnk{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid #3c4855;background:#10141A;text-decoration:none;font-size:13px;color:var(--ink);cursor:pointer}
+.glinks .lnk:hover{border-color:var(--sag);color:#fff}
+.gguide{margin:12px 0}.gguide .ggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.gguide .gi{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#10141A;border:1px solid #2c3640}
+.gguide .gi .hcard{zoom:.72;margin:0}.gguide .gi b{display:block;font:13px var(--px);letter-spacing:.5px;color:var(--ink)}.gguide .gi small{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:var(--mut)}
+.gguide .gtip{border-style:dashed;border-color:#6a3a40}.gboo{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--blo);color:#fff;font:12px var(--px);letter-spacing:1px;box-shadow:inset 0 0 0 2px #0a0d11,inset 0 0 0 3px rgba(255,255,255,.2)}
+.gbadge{margin-left:auto;min-width:20px;padding:0 6px;background:var(--blo);color:#fff!important;text-align:center;line-height:20px}
+.gslots{display:flex;gap:8px;margin-top:10px}.gslots span{flex:1;height:56px;display:flex;align-items:center;justify-content:center;border:2px dashed #3c4855;background:#10141A;opacity:.75}
+.panel .meta .lnk{display:inline;padding:0;border:0;background:none;color:var(--fro);text-decoration:underline;font:inherit;cursor:pointer}
+@media (max-width:600px){.gh .hbtns .b{flex:1 1 100%}.gh .ghero{padding:12px}.glogo{margin:0 auto}}
+@media (prefers-reduced-motion:reduce){.glogo .hcard,.gh .hlogo{animation:none}}
 .hcard{--c:#b84a55;position:relative;flex:none;width:62px;height:92px;padding:0;margin:0;background:var(--c);border:2px solid #0a0d11;box-shadow:inset 0 0 0 3px rgba(255,255,255,.2),3px 3px 0 #0a0d11;color:#fff;font-family:'Silkscreen','VT323',monospace;display:inline-block;vertical-align:bottom;transition:transform .12s}
 .hcard .cv{position:absolute;inset:16px 7px;background:#10141A;display:flex;align-items:center;justify-content:center;gap:2px;font-size:24px;color:var(--c);clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
 .hcard.w .cv{flex-direction:column;color:#fff}.hcard .plus{font-size:15px;font-weight:400}
@@ -3684,13 +3708,23 @@ function gamesHome() {
   if (G.mode && G.s && !G.s.winner) { renderTable(); return; }
   if (G.mode === 'lobby' && G.rid) { renderLobby(); return; }
   const el = gEl();
-  el.innerHTML = `<div class="pwrap"><div class="pcard win"><div class="tbar">${sprite('ghost', 14)}<span>MINI GAMES</span></div>
+  el.innerHTML = `<div class="pwrap gh"><div class="pcard win"><div class="tbar">${sprite('ghost', 14)}<span>MINI GAMES</span></div>
     <div class="pad ghero"><div class="glogo">${cardHtml('wF', 'big tilt1')}${cardHtml('r7', 'big tilt2')}${cardHtml('back', 'big tilt3')}</div>
-      <div class="grow"><h2 class="hlogo">HAUNT</h2><p class="meta">A spooky shedding card game for 2–4 players. Match the colour or the symbol, curse your neighbours with Skips and +2s, and be the first to empty your hand. Down to one card? The table hears a <b>BOO!</b></p>
-      <div class="row hbtns"><button class="b" id="hbot">${sprite('robot', 16)} Play vs bots</button><button class="b s" id="hqm">${sprite('bolt', 16)} Quick match</button><button class="b s" id="hfr">${sprite('people', 16)} Play with friends</button></div>
-      <button class="lnk" id="hcode">Join by room code</button> · <button class="lnk" id="hrules">How to play</button></div></div></div>
-    <div class="pgrid"><section class="panel win"><div class="tbar"><span>INVITES</span></div><div class="pad" id="hinv"><p class="meta">${user ? 'No invites right now.' : 'Sign in to play online with friends.'}</p></div></section>
-    <section class="panel win"><div class="tbar"><span>MORE GAMES</span></div><div class="pad"><p class="meta">More mini games are on the way. Ideas? Send feedback from your profile.</p></div></section></div></div>`;
+      <div class="grow"><h2 class="hlogo">HAUNT</h2>
+      <div class="gchips" aria-label="Game facts"><span>2–4 players</span><span>vs bots or online</span><span>30 s online turns</span><span>BOO!</span></div>
+      <p class="meta">A spooky shedding card game for 2–4 players. Match the colour or the symbol, curse your neighbours with Skips and +2s, and be the first to empty your hand. Down to one card? The table hears a <b>BOO!</b></p>
+      <div class="row hbtns"><button class="b" id="hbot">${sprite('robot', 20)}<span>Play vs bots<small>Solo table, 1–3 bots</small></span></button><button class="b s" id="hqm">${sprite('bolt', 20)}<span>Quick match<small>Find players online</small></span></button><button class="b s" id="hfr">${sprite('people', 20)}<span>Play with friends<small>Private table + invite</small></span></button></div>
+      <div class="glinks"><button class="lnk" id="hcode">${sprite('key', 14)} Join by room code</button><button class="lnk" id="hrules">${sprite('scroll', 14)} How to play</button></div></div></div></div>
+    <section class="panel win gguide"><div class="tbar"><span>CARD GUIDE</span></div><div class="pad"><div class="ggrid">
+      <div class="gi">${cardHtml('gS')}<span><b>Skip</b><small>The next player loses a turn.</small></span></div>
+      <div class="gi">${cardHtml('bR')}<span><b>Reverse</b><small>Play changes direction (a Skip with 2 players).</small></span></div>
+      <div class="gi">${cardHtml('yD')}<span><b>+2</b><small>Next player draws 2 and loses a turn.</small></span></div>
+      <div class="gi">${cardHtml('wW')}<span><b>Wild</b><small>Play on anything and choose the colour.</small></span></div>
+      <div class="gi">${cardHtml('wF')}<span><b>Wild +4</b><small>Choose the colour; next player draws 4.</small></span></div>
+      <div class="gi gtip"><span class="gboo">BOO!</span><span><b>Last card?</b><small>Hit BOO! within 5 seconds or draw 2.</small></span></div></div></div></section>
+    <div class="pgrid"><section class="panel win"><div class="tbar"><span>INVITES</span><span class="gbadge" id="hinvn" hidden></span></div><div class="pad" id="hinv"><p class="meta">${user ? 'No invites right now.' : 'Sign in to play online with friends.'}</p></div></section>
+    <section class="panel win"><div class="tbar"><span>MORE GAMES</span></div><div class="pad"><p class="meta">More mini games are on the way. Ideas? <button class="lnk" id="fb-open">Send feedback</button> from your profile.</p>
+      <div class="gslots" aria-hidden="true"><span>${sprite('lock', 20)}</span><span>${sprite('lock', 20)}</span><span>${sprite('lock', 20)}</span></div></div></section></div></div>`;
   $('#hbot').onclick = botSetup; $('#hqm').onclick = quickMatch; $('#hfr').onclick = createRoom; $('#hrules').onclick = rulesSheet;
   $('#hcode').onclick = () => { sheet(`<h3>Join a table</h3><input id="hc" placeholder="Room code or invite link"><button class="b" id="go">Join</button><button class="b s" id="cx">Cancel</button>`);
     $('#cx').onclick = closeSheet; $('#go').onclick = () => { const v = $('#hc').value.split('#haunt=').pop().trim().replace(/[^A-Za-z0-9]/g, ''); closeSheet(); if (v) joinRoom(v); }; };
@@ -4577,6 +4611,7 @@ function inviteToast(i) {
 }
 function drawInvites() {
   const box = $('#hinv'); if (!box || !user) return;
+  const bd = $('#hinvn'); if (bd) { bd.hidden = !hInvites.length; bd.textContent = hInvites.length; }
   box.innerHTML = hInvites.length ? hInvites.map(i => `<div class="item fl"><span class="grow"><b>${esc(i.from || 'A friend')}</b> invited you to HAUNT</span><button class="b" style="width:auto" data-ja="${esc(i.id)}">Join</button><button class="b s" style="width:auto" data-jd="${esc(i.id)}">✕</button></div>`).join('') : '<p class="meta">No invites right now.</p>';
   box.onclick = async e => { const a = e.target.closest('[data-ja]'), d = e.target.closest('[data-jd]');
     if (a) acceptInvite(a.dataset.ja); if (d) { await deleteDoc(doc(db, `hinv/${user.uid}/in`, d.dataset.jd)).catch(() => {}); } };
