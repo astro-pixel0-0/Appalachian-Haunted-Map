@@ -1,7 +1,7 @@
 #archive.view{padding:0;background:var(--gra);color:var(--ink)}
 #archive>.arc-window{max-width:none;margin:0;height:100%;display:flex;flex-direction:column;min-width:0;border:1px solid var(--lo);background:#252e38}
 .arc-window,.arc-form,.arc-talk{--arc-line:#455361;--arc-light:#b6c4ce;--arc-green:#b4c6a5;--arc-gold:#d0ba89;--arc-pixel:"Campfire Pixel",var(--px),monospace}
-.arc-icon{display:inline-block;flex:none;width:var(--s);height:var(--s);background:url(./icons.png) var(--offset) 0 / calc(6 * var(--s)) var(--s) no-repeat;image-rendering:pixelated;vertical-align:middle}
+.arc-icon{display:inline-block;flex:none;width:var(--s);height:var(--s);background:url(./field-icons.png) calc(-1 * var(--column) * var(--s)) 0 / calc(22 * var(--s)) var(--s) no-repeat;image-rendering:pixelated;vertical-align:middle}
 .arc-window button,.arc-talk button{font:inherit;color:inherit;border:1px solid var(--lo);background:var(--gra2);box-shadow:inset 1px 1px #7f909c,inset -1px -1px #131921;padding:5px 9px;border-radius:0}
 .arc-window button:not(:disabled):hover,.arc-talk button:hover{background:#3e4c59}
 .arc-window button:disabled{opacity:.52}
@@ -77,3 +77,5 @@
   .arc-work h2{padding:4px 8px}.arc-source-row{flex-wrap:wrap}.arc-source-row>input{flex-basis:100%}
 }
 @media(max-height:550px){.arc-mast{display:none}}
+
+.arc-filter{display:inline-flex;align-items:center;gap:4px;min-width:0}.arc-filter select{min-width:0}

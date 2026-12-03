@@ -5,8 +5,12 @@ import {submitForm,reviewForm} from './forms.js';
 const artById = new Map(referenceFiles.filter(f=>f.art).map(f=>[f.id,f.art]));
 const ids = new Map(referenceFiles.map((f,i)=>[f.id,'ARD–'+String(i+1).padStart(3,'0')]));
 const fileCode = f => ids.get(f.id) || 'USR–'+f.id.slice(0,7);
-const icons = {cabinet:0,folder:1,star:2,file:3,search:4,write:5};
-const icon = (name,size=16) => `<i class="arc-icon" aria-hidden="true" style="--s:${size}px;--offset:${-icons[name]*size}px"></i>`;
+const icons = {
+  terminal:0, cryptids:1, legends:2, haunted:3, disappearances:4, history:5, unexplained:6, unsolved:7,
+  media:8, file:9, map:10, search:11, cabinet:12, write:13, revise:14, star:15,
+  sources:16, timeline:17, help:18, discussion:19, contributors:20, filter:21
+};
+const icon = (name,size=24) => `<i class="arc-icon" aria-hidden="true" style="--s:${size}px;--column:${icons[name]}"></i>`;
 const groups = {catalog:'All files',favorites:'Favorites',mine:'My submissions',queue:'Review queue'};
 const statusNames={pending:'Awaiting review',published:'Published',rejected:'Declined'};
 const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -24,20 +28,20 @@ export function mountArchive(root,ctx,initialId='') {
   const menus=[
     ['File',[['submit','Add record','write'],...(admin?[['install','Install reference files','cabinet']]:[])]],
     ['Edit',[['favorite','Toggle favorite','star']]],
-    ['View',[['catalog','All files','cabinet'],['favorites','Favorites','star'],['mine','My submissions','file'],...(admin?[['queue','Review queue','folder']]:[])]],
+    ['View',[['catalog','All files','cabinet'],['favorites','Favorites','star'],['mine','My submissions','contributors'],...(admin?[['queue','Review queue','file']]:[])]],
     ['Search',[['find','Find files…','search'],['clear','Clear filters']]],
-    ['Help',[['guide','Archive guide','file']]]
+    ['Help',[['guide','Archive guide','help']]]
   ];
-  root.innerHTML=`<div class="arc-window"><header class="arc-titlebar">${icon('cabinet')}<strong>ARCHIVE.EXE</strong><span>Appalachia Anomalies</span></header>
+  root.innerHTML=`<div class="arc-window"><header class="arc-titlebar">${icon('terminal')}<strong>ARCHIVE.EXE</strong><span>Appalachia Anomalies</span></header>
   <nav class="arc-menu" aria-label="Archive menu">${menus.map(([name,items])=>`<details><summary>${name}</summary><div>${items.map(args=>btn(...args)).join('')}</div></details>`).join('')}</nav>
-  <header class="arc-mast"><div class="arc-emblem">${icon('cabinet',48)}</div><div><h1>Appalachian Research Database</h1><p>Field records &amp; regional folklore</p></div></header>
+  <header class="arc-mast"><div class="arc-emblem">${icon('terminal',48)}</div><div><h1>Appalachian Research Database</h1><p>Field records &amp; regional folklore</p></div></header>
   <div class="arc-tools"><label class="arc-find">${icon('search')}<input type="search" aria-label="Search archive files" placeholder="Search files, places, sources…" autocomplete="off"></label>
-  <select aria-label="Filter by classification"><option value="">All classifications</option>${Object.entries(grades).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select>
+  <label class="arc-filter">${icon('filter')}<select aria-label="Filter by classification"><option value="">All classifications</option>${Object.entries(grades).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>
   ${btn('submit','Add record','write')}</div>
   <nav class="arc-mobile" aria-label="Archive panes">${['Directory','Records','Dossier'].map(n=>`<button data-pane="${n.toLowerCase()}">${n}</button>`).join('')}</nav>
   <div class="arc-work"><aside class="arc-tree"><h2>Directory</h2><div class="arc-tree-inner"><details open><summary>${icon('cabinet')}Research archive</summary><div class="arc-branches">
-    <button data-dir="catalog">${icon('folder')}All files</button>${Object.entries(categories).map(([k,n])=>`<button data-cat="${k}">${icon('folder')}${n}</button>`).join('')}</div></details>
-    <div class="arc-personal">${btn('favorites','Favorites','star')}${btn('mine','My submissions','file')}${admin?btn('queue','Review queue','folder'):''}</div></div></aside>
+    <button data-dir="catalog">${icon('cabinet')}All files</button>${Object.entries(categories).map(([k,n])=>`<button data-cat="${k}">${icon(k,32)}${n}</button>`).join('')}</div></details>
+    <div class="arc-personal">${btn('favorites','Favorites','star')}${btn('mine','My submissions','contributors')}${admin?btn('queue','Review queue','file'):''}</div></div></aside>
     <section class="arc-index"><h2 id="arc-list-title">File index</h2><div class="arc-list-scroll"><table aria-labelledby="arc-list-title"><thead><tr><th>Record</th><th>Class</th></tr></thead><tbody></tbody></table><p class="arc-empty" hidden></p></div><div class="arc-pages" hidden>${btn('prev','Previous')}<span></span>${btn('next','Next')}</div></section>
     <article class="arc-dossier" aria-label="Selected dossier"><h2>Dossier</h2><div class="arc-file-body"></div></article></div>
   <footer class="arc-status"><span role="status"></span><span class="arc-status-count"></span></footer></div>`;
@@ -61,16 +65,16 @@ export function mountArchive(root,ctx,initialId='') {
       return split<0?['',line]:[line.slice(0,split).trim(),line.slice(split+1).trim()];
     }).sort(([a],[b])=>a.localeCompare(b));
     out.innerHTML=`<div class="arc-paper">
-    <div class="arc-file-id">${icon('file')} ${esc(fileCode(f))}<span>${esc(categories[f.category])}</span></div>
+    <div class="arc-file-id">${icon(f.category)} ${esc(fileCode(f))}<span>${esc(categories[f.category])}</span></div>
     <h3>${esc(f.title)}</h3><div class="arc-place">${esc(f.location)}</div>
     ${art?`<figure><img src="./profile-scenes/art/${art}/preview.png" alt=""><figcaption>Archive illustration</figcaption></figure>`:''}
     <div class="arc-class"><b>${esc(grades[f.grade])}</b><span>${esc(gradeNotes[f.grade])}</span></div>
     <h4>Field notes</h4><p class="arc-notes">${esc(f.summary)}</p>
-    <h4>Chronology</h4>${times.length?`<ol class="arc-timeline">${times.map(([date,l])=>`<li><time>${esc(date)}</time><span>${esc(l)}</span></li>`).join('')}</ol>`:'<p>No dated observations on file.</p>'}
-    <h4>Sources</h4><ul class="arc-sources">${f.sources.map(s=>{const url=httpLink(s.url);return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`:esc(s.label)}</li>`;}).join('')}</ul>
+    <h4>${icon('timeline')} Chronology</h4>${times.length?`<ol class="arc-timeline">${times.map(([date,l])=>`<li><time>${esc(date)}</time><span>${esc(l)}</span></li>`).join('')}</ol>`:'<p>No dated observations on file.</p>'}
+    <h4>${icon('sources')} Sources</h4><ul class="arc-sources">${f.sources.map(s=>{const url=httpLink(s.url);return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`:esc(s.label)}</li>`;}).join('')}</ul>
     ${f.status!=='published'?`<p class="arc-review-status">${esc(statusNames[f.status])}${f.reason?' · '+esc(f.reason):''}</p>`:''}
-    <div class="arc-actions">${f.point?btn('map','Show on map','folder'):''}${f.status==='published'?btn('discussion','Campfire Talk','file')+btn('favorite',saved.has(f.id)?'Remove favorite':'Save favorite','star'):''}
-    ${f.authorID===uid && ['pending','rejected'].includes(f.status)?btn('revise',f.status==='rejected'?'Revise and resubmit':'Edit my record','write'):''}
+    <div class="arc-actions">${f.point?btn('map','Show on map','map'):''}${f.status==='published'?btn('discussion','Campfire Talk','discussion')+btn('favorite',saved.has(f.id)?'Remove favorite':'Save favorite','star'):''}
+    ${f.authorID===uid && ['pending','rejected'].includes(f.status)?btn('revise',f.status==='rejected'?'Revise and resubmit':'Edit my record','revise'):''}
     ${admin&&f.status==='pending'?btn('approve','Publish','file')+btn('reject','Decline'):''}</div></div>`;
   }
   function draw() {
@@ -94,7 +98,7 @@ export function mountArchive(root,ctx,initialId='') {
     const group=category?categories[category]:groups[scope];
     el('#arc-list-title').textContent=group;
     el('.arc-index th:last-child').textContent=scope==='mine'||scope==='queue'?'Status':'Class';
-    el('tbody').innerHTML=shown.map(f=>`<tr data-row="${esc(f.id)}" class="${selected===f.id?'arc-selected':''}"><td><button data-file="${esc(f.id)}" aria-pressed="${selected===f.id}">${icon('file')}<span><small>${esc(fileCode(f))}</small>${esc(f.title)}</span></button></td><td><span class="arc-chip" data-grade="${esc(f.grade)}">${esc(f.status==='published'?grades[f.grade]:statusNames[f.status])}</span></td></tr>`).join('');
+    el('tbody').innerHTML=shown.map(f=>`<tr data-row="${esc(f.id)}" class="${selected===f.id?'arc-selected':''}"><td><button data-file="${esc(f.id)}" aria-pressed="${selected===f.id}">${icon(f.category,32)}<span><small>${esc(fileCode(f))}</small>${esc(f.title)}</span></button></td><td><span class="arc-chip" data-grade="${esc(f.grade)}">${esc(f.status==='published'?grades[f.grade]:statusNames[f.status])}</span></td></tr>`).join('');
     const empty=el('.arc-index .arc-empty');empty.hidden=!!shown.length;
     empty.textContent=pending?'Reading files…':errors.has(currentScope)?'Files unavailable. Use Retry below.':scope==='favorites'&&!term?'No saved files in this selection.':'No files match this selection.';
     root.querySelectorAll('[data-cat],[data-dir],.arc-personal button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cat?category===b.dataset.cat:!category&&scope===(b.dataset.dir||b.dataset.do))));
@@ -102,7 +106,7 @@ export function mountArchive(root,ctx,initialId='') {
     el('[data-do=prev]').disabled=page===1;el('[data-do=next]').disabled=page>=totalPages;
     drawDossier(selectedFile);
     root.querySelectorAll('[data-do=favorite]').forEach(b=>b.disabled=changingFavorite||!ready.has('favorites')||selectedFile?.status!=='published');
-    el('.arc-status [role=status]').innerHTML=errors.size?`Connection error · ${esc([...errors].map(k=>groups[k]||k).join(', '))} ${btn('retry','Retry')}`:pending?'Reading database…':esc(message||'Ready');
+    el('.arc-status [role=status]').innerHTML=errors.size?`Connection error · ${esc([...errors].map(k=>groups[k]||k).join(', '))} ${btn('retry','Retry','revise')}`:pending?'Reading database…':esc(message||'Ready');
     el('.arc-status-count').textContent=`${matches.length} ${matches.length===1?'file':'files'}`;
   }
   const watched=new Map();
