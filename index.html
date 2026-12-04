@@ -1054,6 +1054,8 @@ body:has(#games.on) #fx{display:none}
 .rrep .rshots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .rpic{width:104px;height:104px;object-fit:cover;border:1px solid #3a4552;cursor:var(--cur-hot)}
 @media(max-width:340px){.rcats{grid-template-columns:1fr}}
+/* touch screens: raise dialogs so the browser toolbar / page-zoom crop never hides their bottom buttons */
+@media (pointer:coarse){#sheet{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
 </style>
 <link rel="stylesheet" href="./groups.css">
 <link rel="stylesheet" href="./profile-scenes/wallpaper.css">
