@@ -259,12 +259,29 @@ service cloud.firestore {
       allow create: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['at', 'name', 'email', 'profile']);
       allow delete: if request.auth != null && (request.auth.uid == uid || isAdmin());
     }
+    // Reports: anyone signed in can file one. A report about a user also carries a category (reportCat), a text and up to
+    // five screenshots, one document each in reports/{id}/files/0..4. Only the administrator reads or removes them.
+    function reportCat(c) { return c in ['harassment', 'hate', 'threats', 'spam', 'scam', 'impersonation', 'explicit', 'privacy', 'unsafe', 'cheating', 'other']; }
     match /reports/{id} {
-      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['kind', 'targetID', 'reporter', 'createdAt'])
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['kind', 'targetID', 'reporter', 'createdAt', 'cat', 'text', 'targetName', 'reporterName', 'files'])
         && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
         && request.resource.data.targetID is string && request.resource.data.targetID.size() <= 200
-        && request.resource.data.reporter is string && request.resource.data.reporter.size() <= 100;
+        && request.resource.data.reporter == request.auth.uid
+        && (!('cat' in request.resource.data) || (request.resource.data.kind == 'user' && reportCat(request.resource.data.cat)))
+        && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 1000))
+        && (!('targetName' in request.resource.data) || (request.resource.data.targetName is string && request.resource.data.targetName.size() <= 30))
+        && (!('reporterName' in request.resource.data) || (request.resource.data.reporterName is string && request.resource.data.reporterName.size() <= 30))
+        && (!('files' in request.resource.data) || (request.resource.data.files is int && request.resource.data.files >= 1 && request.resource.data.files <= 5));
       allow read, delete: if isAdmin();
+      match /files/{fid} {
+        allow create: if verified() && fid in ['0', '1', '2', '3', '4']
+          && get(/databases/$(db)/documents/reports/$(id)).data.reporter == request.auth.uid
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 400000
+          && request.resource.data.data.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+        allow read, delete: if isAdmin();
+      }
     }
   }
 }

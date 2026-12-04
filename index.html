@@ -1027,6 +1027,33 @@ label.ck{line-height:1.35;align-items:flex-start}label.ck input{margin-top:2px;f
 #map .ol-attribution{font-size:10px}
 @media(max-width:760px){#map .ol-zoom{display:none}}
 body:has(#games.on) #fx{display:none}
+/* report a user: category, details, screenshots (+ how the admin sees it) */
+.rcats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 2px}
+.rcat{position:relative;display:block;margin:0;font-size:14px}
+.rcat:last-child:nth-child(odd){grid-column:1/-1}
+.rcat input{position:absolute;opacity:0;width:1px;height:1px;margin:0;padding:0;border:0;box-shadow:none;pointer-events:none}
+.rcat span{display:flex;align-items:center;gap:8px;min-height:46px;padding:6px 9px;background:var(--mid);border:1px solid #3a4552;box-shadow:inset 1px 1px 0 var(--hi),inset -1px -1px 0 var(--lo);line-height:1.2}
+.rcat span .spr{flex:none}
+.rcat b{flex:1;min-width:0;font-weight:500}
+.rcat i{display:flex;flex:none;visibility:hidden;color:var(--sag)}
+.rcat:hover span{background:var(--gra2)}
+.rcat input:checked+span{background:#10141A;color:#fff;box-shadow:inset 0 0 0 2px var(--sag)}
+.rcat input:checked+span i{visibility:visible}
+.rcat input:focus-visible+span{outline:2px dashed var(--fro);outline-offset:2px}
+.rhint{min-height:2.7em;margin:2px 0 0;color:var(--mut);font-size:13px;line-height:1.35}
+#rtx{min-height:112px;resize:vertical}
+.rcount{text-align:right}
+.rfiles{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.rfiles:empty{display:none}
+.rfile{position:relative;width:84px;height:84px;border:1px solid #3a4552;background:#0b0f14}
+.rfile img{display:block;width:100%;height:100%;object-fit:cover}
+.rfile button{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:26px;height:26px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #3a4552;background:rgba(10,13,17,.88);color:#fff;font-size:13px;line-height:1}
+.rfile button:hover{background:var(--blo)}
+.rrep .rtag{display:inline-block;margin:0 4px 2px 0;padding:1px 7px;background:var(--blo);color:#fff;font:12px/1.5 var(--px);letter-spacing:.5px}
+.rrep .rtxt{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.rrep .rshots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.rpic{width:104px;height:104px;object-fit:cover;border:1px solid #3a4552;cursor:var(--cur-hot)}
+@media(max-width:340px){.rcats{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="./groups.css">
 <link rel="stylesheet" href="./profile-scenes/wallpaper.css">
@@ -1881,6 +1908,112 @@ async function report(kind, id) {
   try { await addDoc(collection(db, 'reports'), {kind, targetID: id, reporter: user?.uid || 'anon', createdAt: serverTimestamp()}); } catch {}
   hidden.add(id); ls('hidden', hidden); toast('Thanks — reported and hidden. Reports are reviewed within 24 hours.');
 }
+
+// ---------- report a user: category, details and screenshots ----------
+// keep the keys in sync with reportCat() in firestore.rules
+const REPORT_CATS = [
+  ['harassment', 'Harassment or bullying', 'chat', 'Insults, targeting someone, or contacting them again and again.'],
+  ['hate', 'Hate speech', 'noentry', 'Attacks on people for who they are.'],
+  ['threats', 'Threats or violence', 'bolt', 'Threatening to hurt someone, or encouraging violence.'],
+  ['spam', 'Spam or ads', 'mail', 'Repeated links, promotion, or flooding chats and forums.'],
+  ['scam', 'Scam or phishing', 'key', 'Tricks to get money, logins or personal details.'],
+  ['impersonation', 'Fake identity', 'shadow', 'Pretends to be another person, a moderator or the admin.'],
+  ['explicit', 'Explicit content', 'eye', 'Nudity, gore or other graphic material.'],
+  ['privacy', 'Private information', 'lock', 'Shares someone’s address, photos or identity without permission.'],
+  ['unsafe', 'Unsafe behaviour', 'siren', 'Stalking, pressure to meet in person, or targeting minors.'],
+  ['cheating', 'Cheating in games', 'robot', 'Bots, exploits or cheating in the mini-games.'],
+  ['other', 'Something else', 'doc', 'Anything that does not fit above. Please describe it below.']
+];
+const REPORT_MAX_FILES = 5, REPORT_MAX_TEXT = 1000, REPORT_SHOT_MAX = 330000;
+const reportCatLabel = k => REPORT_CATS.find(c => c[0] === k)?.[1] || '';
+// screenshots have to stay readable (small chat text), so they keep more detail than avatars; each ends up as a JPEG under ~240 KB
+async function evidenceImage(file) {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('read')); i.src = src; });
+    const w0 = img.naturalWidth, h0 = img.naturalHeight; if (!w0 || !h0) throw new Error('read');
+    for (const [edge, q] of [[1600, .72], [1600, .6], [1280, .6], [1280, .5], [1024, .5], [800, .45]]) {
+      const s = Math.min(1, edge / Math.max(w0, h0)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w0 * s)); c.height = Math.max(1, Math.round(h0 * s));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const out = c.toDataURL('image/jpeg', q);
+      if (out.length <= REPORT_SHOT_MAX) return out;
+    }
+    throw new Error('big');
+  } finally { URL.revokeObjectURL(src); }
+}
+function reportUserSheet(uid, name) {
+  if (!canPost()) return;
+  const who = String(name || 'this user').slice(0, 30);
+  let cat = '', shots = [], busy = false, sending = false;
+  sheet(`<h3>${sprite('flag', 18)} Report ${esc(who)}</h3>
+    <p class="meta">This is private. ${esc(who)} is not told who reported them, and only the site administrator can read it.</p>
+    <div class="lbl" id="rcl">What is the problem?</div>
+    <div class="rcats" role="radiogroup" aria-labelledby="rcl">${REPORT_CATS.map(([k, label, ic]) =>
+      `<label class="rcat"><input type="radio" name="rcat" value="${k}"><span>${sprite(ic, 16)}<b>${esc(label)}</b><i>${sprite('check', 12)}</i></span></label>`).join('')}</div>
+    <p class="rhint" id="rhint" aria-live="polite">Pick the closest match.</p>
+    <label class="lbl" for="rtx">Details <span id="rreq">(optional)</span></label>
+    <textarea id="rtx" maxlength="${REPORT_MAX_TEXT}" placeholder="What did they do, and where (post, chat, group, profile)? Dates and names help us find it."></textarea>
+    <p class="meta rcount"><span id="rtn">0</span> / ${REPORT_MAX_TEXT}</p>
+    <div class="lbl">Screenshots <span>(optional, up to ${REPORT_MAX_FILES})</span></div>
+    <div class="rfiles" id="rfl"></div>
+    <input type="file" id="rfi" accept="image/*" multiple hidden>
+    <button class="b s" type="button" id="rfa">${sprite('plus', 14)} <span>Add screenshots</span></button>
+    <p class="meta">Pictures are shrunk before they are sent. Only the administrator can open them.</p>
+    <p class="err" id="e" role="status"></p>
+    <div class="row"><button class="b" id="rsend">${sprite('flag', 14)} <span>Send report</span></button><button class="b s" id="cx">Cancel</button></div>`);
+  const say = m => { $('#e').textContent = m || ''; };
+  const paint = () => {
+    $('#rfl').innerHTML = shots.map((u, i) => `<div class="rfile"><img alt="Screenshot ${i + 1}" src="${u}"><button type="button" data-rm="${i}" aria-label="Remove screenshot ${i + 1}">✕</button></div>`).join('');
+    const full = shots.length >= REPORT_MAX_FILES;
+    $('#rfa').disabled = busy || sending || full;
+    $('#rfa span').textContent = busy ? 'Preparing…' : full ? `Limit reached (${REPORT_MAX_FILES})` : shots.length ? `Add more (${shots.length} / ${REPORT_MAX_FILES})` : 'Add screenshots';
+    $('#rsend').disabled = busy || sending;
+  };
+  $('.rcats').onchange = e => {
+    cat = e.target.value; $('#rhint').textContent = REPORT_CATS.find(c => c[0] === cat)?.[3] || '';
+    $('#rreq').textContent = cat === 'other' ? '(required)' : '(optional)'; say('');
+  };
+  $('#rtx').oninput = () => { $('#rtn').textContent = $('#rtx').value.length; };
+  $('#rfa').onclick = () => $('#rfi').click();
+  $('#rfl').onclick = e => { const b = e.target.closest('[data-rm]'); if (b && !sending) { shots.splice(+b.dataset.rm, 1); paint(); say(''); } };
+  $('#rfi').onchange = async e => {
+    const picked = [...e.target.files]; e.target.value = ''; say('');
+    const room = REPORT_MAX_FILES - shots.length; if (!picked.length || room <= 0) return;
+    busy = true; paint(); let bad = 0;
+    for (const f of picked.slice(0, room)) {
+      if (!f.type.startsWith('image/') || f.size > 15 * 1048576) { bad++; continue; }
+      try { const u = await evidenceImage(f); if (!$('#rfl')) return; shots.push(u); } catch { bad++; }
+    }
+    if (!$('#rfl')) return;                                    // the dialog was closed while the pictures were being prepared
+    busy = false; paint();
+    if (bad) say(`${bad} file${bad > 1 ? 's were' : ' was'} skipped. Only pictures (JPG, PNG, WebP) under 15 MB can be attached.`);
+    else if (picked.length > room) say(`Only ${REPORT_MAX_FILES} screenshots fit in one report.`);
+  };
+  $('#cx').onclick = () => { if (!sending) openProfile(uid); };
+  $('#rsend').onclick = async () => {
+    const text = $('#rtx').value.trim();
+    if (!cat) { say('Choose what the problem is first.'); $('.rcat input').focus(); return; }
+    if (cat === 'other' && text.length < 10) { say('Please describe the problem in a few words.'); $('#rtx').focus(); return; }
+    sending = true; say(''); paint(); $('#rsend span').textContent = 'Sending…'; $('#sheet').dataset.lock = '1';   // no accidental close while sending
+    try {
+      const ref = doc(collection(db, 'reports'));
+      await setDoc(ref, {kind: 'user', targetID: uid, targetName: who, reporter: user.uid, reporterName: myName(), cat,
+        ...(text ? {text} : {}), ...(shots.length ? {files: shots.length} : {}), createdAt: serverTimestamp()});
+      let lost = 0;
+      for (let i = 0; i < shots.length; i++) {
+        const b = $('#rsend span'); if (b) b.textContent = `Uploading ${i + 1} / ${shots.length}…`;
+        try { await setDoc(doc(db, 'reports', ref.id, 'files', String(i)), {data: shots[i]}); } catch { lost++; }
+      }
+      toast(`Thanks, your report was sent. Reports are reviewed within 24 hours.${lost ? ` ${lost} of ${shots.length} screenshots could not be uploaded.` : ''}`);
+    } catch (err) {
+      sending = false; $('#sheet').dataset.lock = '';
+      if (!$('#rsend')) { toast('Could not send the report. Try again.'); return; }
+      paint(); $('#rsend span').textContent = 'Send report';
+      say(isAdmin() && err?.code === 'permission-denied' ? 'Could not send: publish the latest firestore.rules.' : 'Could not send the report. Check your connection and try again.');
+    }
+  };
+}
 // ---------- safety ----------
 // full block: hidden locally + saved to the account, friendship and pending requests removed (the rules then stop requests, invites, status and stream access)
 const block = async a => {
@@ -2541,7 +2674,7 @@ async function openProfile(uid) {
   $('#adm1').insertAdjacentHTML('beforebegin', `<div class="row" id="blkrow">${blocked.has(uid) ? '<button class="b s" id="ubk">Unblock</button>' : '<button class="b s" id="bk2">' + sprite('noentry', 16) + ' Block</button>'}<button class="b s" id="rp2">${sprite('flag', 16)} Report</button></div>`);
   if ($('#bk2')) $('#bk2').onclick = async () => { await block(uid); toast('Blocked. They can no longer see your status, invite you, send friend requests or watch your streams.'); };
   if ($('#ubk')) $('#ubk').onclick = async () => { await unblock(uid); openProfile(uid); };
-  $('#rp2').onclick = () => report('user', uid);
+  $('#rp2').onclick = () => reportUserSheet(uid, p?.name);
   if (p) pageBg($('#sheetBody .pcard'), p.pbg);
   $('#cx').onclick = closeSheet;
   const draw = async () => {
@@ -5261,14 +5394,41 @@ async function loadAdmLocs() {
     }
   } catch { b.innerHTML = '<p class="err">Could not load (publish the latest database rules).</p>'; }
 }
+function reportRow(id, r) {
+  const label = reportCatLabel(r.cat), isUser = r.kind === 'user', n = Number.isInteger(r.files) ? Math.min(r.files, REPORT_MAX_FILES) : 0;
+  const by = typeof r.reporter === 'string' && r.reporter ? `<span class="meta">sent by</span> ${plink(r.reporter, r.reporterName)}` : '';
+  return `<div class="item rrep"><div>${label ? `<span class="rtag">${esc(label)}</span> ` : ''}<b>${esc(r.kind)}</b> <span class="meta">${isUser ? '' : esc(r.targetID) + ' · '}${fmt(r.createdAt)}</span></div>
+    ${isUser ? `<div><span class="meta">user</span> ${plink(r.targetID, r.targetName || r.targetID)}${by ? ' · ' + by : ''}</div>` : by ? `<div>${by}</div>` : ''}
+    ${r.text ? `<p class="rtxt">${esc(r.text)}</p>` : ''}
+    ${n ? `<div class="rshots"><u data-shots="${esc(id)}" data-n="${n}" style="cursor:pointer;color:var(--acc)">show ${n} screenshot${n > 1 ? 's' : ''}</u></div>` : ''}
+    <div>${r.kind === 'group' ? `<u data-open="${esc(r.targetID)}" style="cursor:pointer;color:var(--acc)">open</u> · ` : ''}<u data-dis="${esc(id)}" style="cursor:pointer;color:var(--red)">dismiss</u></div></div>`;
+}
+// dismissing a report also removes its screenshots (they live in a sub-collection)
+async function deleteReport(id) {
+  const files = await getDocs(collection(db, 'reports', id, 'files')).catch(() => null);
+  if (files) await Promise.all(files.docs.map(f => deleteDoc(f.ref)));
+  await deleteDoc(doc(db, 'reports', id));
+}
+async function showReportShots(holder, id, expected = 0) {
+  if (!holder) return;
+  holder.innerHTML = '<span class="meta">Loading…</span>';
+  try {
+    const snap = await getDocs(collection(db, 'reports', id, 'files'));
+    const urls = snap.docs.sort((a, b) => a.id.localeCompare(b.id, undefined, {numeric: true})).map(d => d.data().data).filter(u => typeof u === 'string' && JPEG.test(u));
+    holder.innerHTML = urls.length ? urls.map((u, i) => `<img class="rpic" alt="Screenshot ${i + 1}" src="${u}">`).join('') + (expected > urls.length ? `<span class="meta">${expected - urls.length} more failed to upload</span>` : '') : '<span class="meta">The screenshots are gone or could not be read.</span>';
+  } catch { holder.innerHTML = '<span class="err">Could not load the screenshots (publish the latest rules).</span>'; }
+}
 async function loadReports() {
   const box = $('#adm'); if (!box) return;
   try {
     const snap = await getDocs(query(collection(db, 'reports'), orderBy('createdAt', 'desc'), limit(50)));
-    box.innerHTML = snap.docs.length ? snap.docs.map(d => { const r = d.data();
-      return `<div class="item"><b>${esc(r.kind)}</b> <span class="meta">${esc(r.targetID)} · ${fmt(r.createdAt)}</span><br>${r.kind === 'group' ? `<u data-open="${esc(r.targetID)}" style="cursor:pointer;color:var(--acc)">open</u> · ` : ''}<u data-dis="${esc(d.id)}" style="cursor:pointer;color:var(--red)">dismiss</u></div>`; }).join('') : '<p class="meta">No reports ' + sprite('ghost', 14) + '</p>';
-    box.onclick = async e => { const u = e.target.closest('u'); if (!u) return;
-      if (u.dataset.dis) { await deleteDoc(doc(db, 'reports', u.dataset.dis)); loadReports(); }
+    box.innerHTML = snap.docs.length ? snap.docs.map(d => reportRow(d.id, d.data())).join('') : '<p class="meta">No reports ' + sprite('ghost', 14) + '</p>';
+    box.onclick = async e => {
+      const pic = e.target.closest('img.rpic');
+      if (pic) { sheet(`<img class="photo sunken" alt="Screenshot" src="${pic.src}"><button class="b s" id="cx">Close</button>`); $('#cx').onclick = closeSheet; return; }
+      const u = e.target.closest('u'); if (!u) return;
+      if (u.dataset.dis) { try { await deleteReport(u.dataset.dis); } catch { toast('Could not dismiss the report (publish the latest rules).'); return; } loadReports(); }
+      if (u.dataset.shots) showReportShots(u.closest('.rshots'), u.dataset.shots, +u.dataset.n || 0);
       if (u.dataset.open) { try { const gs = await getDoc(doc(db, 'groups', u.dataset.open)); if (!gs.exists()) throw 0; showView('groups'); openGroup({id: gs.id, ...gs.data()}); } catch { toast('Group no longer exists.'); } } };
   } catch { box.innerHTML = '<p class="err">Could not load reports (publish the latest rules).</p>'; }
 }
