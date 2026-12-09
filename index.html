@@ -717,6 +717,8 @@ body.gated #app{filter:blur(6px) brightness(.5);pointer-events:none;user-select:
 .admhead i{flex:1;height:2px;background:repeating-linear-gradient(90deg,#8a2b37 0 6px,transparent 6px 10px)}
 .kv span{display:inline-flex;align-items:center;gap:6px}.kvnote{margin:4px 0 8px;font-size:12px}
 .accbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.accbtns .b{margin:0;width:100%}
+#security-open{grid-column:1/-1}
+#security-form .lbl{display:block;color:var(--mut);font-size:12px;margin:8px 0 4px}
 .accbtns .b.d{grid-column:1/-1;background:transparent;border-color:#5a2a31;color:#ff7a86}
 @media (min-width:760px){.pgrid.pme{grid-template-columns:1fr 1fr}}
 #sheetBody .pcols{grid-template-columns:1fr}#sheetBody .pc2 .pban{height:150px}
@@ -1182,7 +1184,7 @@ import {motionEnabled, setMotion} from './profile-scenes/renderer.js';
 import * as cfg from './config.js';
 const firebaseConfig = cfg.firebaseConfig;
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, deleteUser, confirmPasswordReset, verifyPasswordResetCode, applyActionCode } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword, confirmPasswordReset, verifyPasswordResetCode, applyActionCode } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFirestore, collection, addDoc, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, getCountFromServer, runTransaction, updateDoc, query, where, orderBy, limit, startAfter, limitToLast, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {boardChips, boardIndex, forumGlyph, masthead, postExtras, watchForumBanner} from './forum-ui.js?v=3';
 
@@ -2250,7 +2252,7 @@ function profile() {
     ${pPanel('FRIENDS', '<div id="fpanel"><p class="meta">Loading…</p></div>', ' style="grid-row:span 2"', 'people')}
     ${pPanel('ACCOUNT', `<div class="kv"><span>${sprite('mail', 14)} Email</span><b>${esc(user.email)}</b></div><p class="meta kvnote">${sprite('lock', 12)} Private — only you and the admin can see it.</p>
       <div class="kv"><span>${sprite('check', 14)} Status</span><b>${user.emailVerified ? '<span class="ok">Verified</span>' : '<span class="err">Not verified</span>'}</b></div><div class="kv"><span>${sprite('calendar', 14)} Member since</span><b>${esc(since)}</b></div>
-      ${user.emailVerified ? '' : '<button class="b" id="vf">Verify email</button>'}<div class="accbtns"><button class="b s" id="so">${sprite('door', 16)} Sign out</button><button class="b s" id="bl">${sprite('noentry', 16)} Blocked users</button><button class="b d" id="da">${sprite('trash', 16)} Delete account</button></div>`, '', 'lock')}
+      ${user.emailVerified ? '' : '<button class="b" id="vf">Verify email</button>'}<div class="accbtns"><button class="b s" id="so">${sprite('door', 16)} Sign out</button><button class="b s" id="bl">${sprite('noentry', 16)} Blocked users</button>${user.email ? `<button class="b s" id="security-open">${sprite('lock', 16)} Security settings</button>` : ''}<button class="b d" id="da">${sprite('trash', 16)} Delete account</button></div>`, '', 'lock')}
     ${pPanel('CONTACT', discordBtn() + '<button class="b s" id="fb-open">' + sprite('mail', 16) + ' Send feedback</button>', '', 'mail')}
     ${isAdmin() ? `<div class="admhead">${sprite('shield', 18)}<span>ADMIN CONSOLE</span><i></i></div>` + pPanel('ADMIN · USERS', '<button class="b s" id="directory-open">Browse users</button><div id="directory"></div>', ' style="grid-column:1/-1"', 'people') + pPanel('ADMIN · REPORTS', '<div id="adm"><p class="meta">Loading…</p></div>', ' style="grid-column:1/-1"', 'flag') + pPanel('ADMIN · BANNED USERS', '<div id="admb"><p class="meta">Loading…</p></div>', '', 'noentry') + pPanel('ADMIN · ACCOUNT DELETIONS', '<div id="admd"><p class="meta">Loading…</p></div>', '', 'trash') + pPanel('ADMIN · LOCATIONS', '<div id="adml"><p class="meta">Loading…</p></div>', ' style="grid-column:1/-1"', 'pin') : ''}
   </div>${links()}</div>`;
@@ -2259,6 +2261,7 @@ function profile() {
   if (user.emailVerified) myProfileSection();
   else { $('#myp').innerHTML = profileCard(null, user.displayName, {self: true}); $('#fpanel').innerHTML = '<p class="meta">Verify your email to customise your profile and add friends.</p>'; }
   if (isAdmin()) { $('#directory-open').onclick = loadDirectory; loadReports(); loadBans(); loadAdmLocs(); }
+  if (user.email) $('#security-open').onclick = () => securitySheet(user);
   $('#so').onclick = () => signOut(auth);
   $('#bl').onclick = async () => {
     const ids = [...blocked]; const prs = await Promise.all(ids.map(id => getProfile(id).catch(() => null)));
@@ -2896,6 +2899,84 @@ async function deletionGate(u) {
   };
   $('#kp').onclick = async () => { closeSheet(); await signOut(auth); };
   return true;
+}
+
+
+function securitySheet(account) {
+  if (!account?.email || auth.currentUser !== account) return;
+  sheet(`<h3>${sprite('lock', 18)} Security settings</h3>
+    <form id="security-form">
+      <input type="email" name="username" autocomplete="username" value="${esc(account.email)}" hidden>
+      <label class="lbl" for="security-current">Current password</label>
+      <input id="security-current" type="password" autocomplete="current-password" required>
+      <label class="lbl" for="security-new">New password</label>
+      <input id="security-new" type="password" autocomplete="new-password" minlength="6" required>
+      <label class="lbl" for="security-confirm">Confirm new password</label>
+      <input id="security-confirm" type="password" autocomplete="new-password" minlength="6" required>
+      <button class="b" type="submit">Change password</button>
+    </form>
+    <p class="meta">Forgot your current password? Send a reset link to <b>${esc(account.email)}</b>.</p>
+    <button class="b s" type="button" id="security-reset">Send reset email</button>
+    <p id="security-status" role="status"></p>`);
+  const form = $('#security-form'), current = $('#security-current'), next = $('#security-new');
+  const confirm = $('#security-confirm'), save = form.querySelector('button'), reset = $('#security-reset');
+  const status = $('#security-status');
+  const showStatus = (message, isError = false) => {
+    status.className = isError ? 'err' : 'ok';
+    status.textContent = message;
+  };
+  const setBusy = busy => { save.disabled = reset.disabled = busy; };
+  const isCurrentAccount = () => {
+    if (auth.currentUser === account) return true;
+    form.reset();
+    showStatus('Your session changed. Reopen Security settings to continue.', true);
+    return false;
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled || !isCurrentAccount()) return;
+    if (next.value !== confirm.value) {
+      showStatus('New passwords do not match.', true);
+      confirm.focus();
+      return;
+    }
+    const password = next.value;
+    const credential = EmailAuthProvider.credential(account.email, current.value);
+    current.value = '';
+    setBusy(true);
+    showStatus('Changing password…');
+    try {
+      await reauthenticateWithCredential(account, credential);
+      if (!isCurrentAccount()) return;
+      await updatePassword(account, password);
+      form.reset();
+      showStatus('Password changed.');
+    } catch (error) {
+      showStatus(({
+        'auth/invalid-credential': 'Current password is incorrect.',
+        'auth/invalid-login-credentials': 'Current password is incorrect.',
+        'auth/wrong-password': 'Current password is incorrect.',
+        'auth/weak-password': 'Choose a stronger password.',
+        'auth/password-does-not-meet-requirements': 'The new password does not meet the password requirements.',
+        'auth/too-many-requests': 'Too many attempts. Try again later.',
+        'auth/network-request-failed': 'Connection lost. Try again.'
+      })[error.code] || 'Could not change your password. Sign in again and retry.', true);
+    } finally { setBusy(false); }
+  };
+  reset.onclick = async () => {
+    if (reset.disabled || !isCurrentAccount()) return;
+    form.reset();
+    setBusy(true);
+    showStatus('Sending reset email…');
+    try {
+      await sendPasswordResetEmail(auth, account.email);
+      showStatus('Reset email sent. Check your inbox and spam folder.');
+    } catch (error) {
+      showStatus(error.code === 'auth/too-many-requests'
+        ? 'Too many attempts. Try again later.'
+        : 'Could not send the reset email. Try again.', true);
+    } finally { setBusy(false); }
+  };
 }
 
 // ---------- password reset: email with a one-time code (link) → new password set right here ----------
