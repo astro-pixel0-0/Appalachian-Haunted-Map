@@ -4885,7 +4885,7 @@ function leaveTable() {
 
 // ---------- online rooms (Firestore: haunt/{room}) ----------
 const roomRef = id => doc(db, 'haunt', id);
-const seatsOf = r => r.seats || [];
+const seatsOf = r => r.seats || r.players || [];
 // The next page can finish a reload even if the old page's connection is already gone.
 const hostDepartureKey = 'haunt.hostDeparture';
 addEventListener('pagehide', event => {
@@ -4962,9 +4962,8 @@ function claimSeat(ref, publicOnly = false, createIfMissing = false) {
     if (r.status !== 'lobby') throw 'started';
     if (seatsOf(r).length >= 4) throw 'full';
     const joined = {...r, players:[...r.players, me], seats:[...seatsOf(r), me], names:{...r.names,[me]:name}};
-    const start = joined.public ? gameStartFields(joined) : {};
-    tx.update(ref, {players:joined.players, seats:joined.seats, [`names.${me}`]:name, ...start});
-    return {...joined, ...start};
+    tx.update(ref, {players:joined.players, seats:joined.seats, [`names.${me}`]:name});
+    return joined;
   });
 }
 let joining = false;
@@ -5004,7 +5003,7 @@ function openRoom(id, initialRoom) {
   function displayRoom(r) {
     const previous = G.room; G.room = r;
     if (G.mode === "online" && previous?.st === r.st && previous.status === r.status) { paintTimer(); return; }
-    if (r.status === 'lobby') { G.mode = 'lobby'; G.s = null; renderLobby(); maybeAutoStart(); return; }
+    if (r.status === 'lobby') { G.mode = 'lobby'; G.s = null; renderLobby(); return; }
     let s; try { s = JSON.parse(r.st); } catch { return; }
     if (s.moves !== G.lastMv) { G.lastMv = s.moves; G.lastAt = Date.now(); }
     const alreadyShown = pendingCardMove?.state === r.st && pendingCardMove.preview === G.s;
@@ -5025,14 +5024,14 @@ function openRoom(id, initialRoom) {
 }
 function renderLobby() {
   const r = G.room, el = gEl(); if (!r || !el.classList.contains('on')) return;
-  const host = r.host === user.uid, seats = seatsOf(r), link = `${base()}#haunt=${G.rid}`;
+  const host = r.host === user.uid, seats = seatsOf(r), ready = seats.length >= 2, link = `${base()}#haunt=${G.rid}`;
   const friendsPanel = el.querySelector('#hfriends')?.closest('section');
   el.innerHTML = `<div class="pwrap"><div class="pcard win"><div class="tbar">${sprite('ghost', 14)}<span>HAUNT · ${r.public ? 'QUICK MATCH' : 'PRIVATE TABLE'}</span></div><div class="pad">
-    <h2 style="margin:0 0 6px">${r.public ? 'Waiting for players' : 'Your table'}</h2>
-    <p class="meta">${r.public ? (seats.length >= 2 ? 'Starting game...' : 'Looking for more players… you can also fill the table with bots.') : 'Invite friends, add bots, then start when ready (2–4 seats).'}</p>
+    <h2 style="margin:0 0 6px">${r.public ? 'Quick Match lobby' : 'Private table'}</h2>
+    <p class="meta">${!ready ? 'At least two players or bots are needed to start.' : host ? 'Start when everyone is ready.' : 'Waiting for the host to start.'}</p>
     <div class="seats">${[0, 1, 2, 3].map(i => { const p = seats[i]; if (!p) return '<div class="lseat empty sunken">empty seat</div>';
       return `<div class="lseat raised">${isBotId(p) ? botAv(p, 30) : `<span class="hav" data-av="${esc(p)}">${avatarHtml(profCache.get(p), true)}</span>`}<b>${esc(r.names[p] || 'Player')}</b>${p === r.host ? '<span class="badge">HOST</span>' : ''}${host && isBotId(p) ? `<button class="lnk red" data-rb="${esc(p)}">remove</button>` : ''}</div>`; }).join('')}</div>
-    <div class="row hbtns">${host ? `<button class="b" id="hstart" ${seats.length >= 2 ? '' : 'disabled'}>▶ Start game</button>${seats.length < 4 ? '<button class="b s" id="haddbot">' + sprite('robot', 16) + ' Add bot</button>' : ''}` : '<span class="meta">The host will start the game.</span>'}<button class="b d" id="hlv">Leave</button></div>
+    <div class="row hbtns">${host ? `<button class="b" id="hstart" ${ready && !G.starting ? '' : 'disabled'}>▶ Start game</button>${seats.length < 4 ? '<button class="b s" id="haddbot">' + sprite('robot', 16) + ' Add bot</button>' : ''}` : ''}<button class="b d" id="hlv">Leave</button></div>
     ${!r.public ? `<label class="lbl" for="hlink">Invite link (room code ${esc(G.rid)})</label><div class="fl"><input id="hlink" readonly value="${esc(link)}" class="grow"><button class="b s" id="hcopy" style="width:auto">Copy</button></div>` : ''}
     </div></div>${!r.public ? '<section class="panel win"><div class="tbar"><span>INVITE FRIENDS</span></div><div class="pad" id="hfriends"><p class="meta">Loading friends…</p></div></section>' : ''}</div>`;
   seats.filter(p => !isBotId(p)).forEach(async p => { const pr = await getProfile(p); document.querySelectorAll(`.hav[data-av="${CSS.escape(p)}"]`).forEach(n => n.innerHTML = avatarHtml(pr, true)); });
@@ -5061,20 +5060,27 @@ async function loadInviteFriends() {
   } catch { box.innerHTML = '<p class="err">Could not load friends.</p>'; }
 }
 async function startOnline() {
-  const r = G.room; if (!r || r.host !== user.uid || seatsOf(r).length < 2) return;
-  if (G.starting) return; G.starting = true;
-  const ref = roomRef(G.rid);
-  try { await runTransaction(db, async tx => {
-    const sn = await tx.get(ref), current = sn.data();
-    if (!current || current.status !== 'lobby' || seatsOf(current).length < 2) throw 'x';
-    tx.update(ref, gameStartFields(current));
-  }); }
-  catch (e) { if (e !== 'x') toast('Could not start.'); }
-  G.starting = false;
-}
-function maybeAutoStart() {
-  const r = G.room; if (!r || r.host !== user.uid || r.status !== 'lobby' || !r.public) return;
-  if (seatsOf(r).length >= 2) startOnline();
+  const {room, rid} = G, host = user?.uid;
+  if (!room || room.host !== host || G.starting || seatsOf(room).length < 2) return;
+  G.starting = true;
+  const button = $('#hstart');
+  if (button) button.disabled = true;
+  const ref = roomRef(rid);
+  try {
+    await runTransaction(db, async tx => {
+      const current = (await tx.get(ref)).data();
+      if (current?.host !== host || current.status !== 'lobby' || seatsOf(current).length < 2) return;
+      tx.update(ref, {...gameStartFields(current), startedAt:serverTimestamp()});
+    });
+  } catch {
+    if (G.rid === rid) toast('Could not start the game. Try again.');
+  } finally {
+    if (G.rid === rid) {
+      G.starting = false;
+      const start = $('#hstart');
+      if (start) start.disabled = G.room?.host !== host || seatsOf(G.room).length < 2;
+    }
+  }
 }
 async function onlineMove(p, mvOrFn, expectMoves) {
   if (G.busy || pendingCardMove) return; G.busy = true;
@@ -5106,10 +5112,9 @@ async function onlineMove(p, mvOrFn, expectMoves) {
     if (G.rid === id && p === G.me && e !== 'stale') csfx('tap');
   } finally { if (G.rid === id) G.busy = false; }
 }
-// every client keeps the table moving: bots, timeouts, auto-start
+// Every client keeps an active game moving with bots and timeouts.
 function onlineTick() {
-  const r = G.room; if (!r) return;
-  if (r.status === 'lobby') { maybeAutoStart(); return; }
+  const r = G.room; if (!r || r.status === 'lobby') return;
   const s = G.s; if (!s || s.winner || G.mode !== 'online') return;
   paintTimer();
   const p = H.cur(s), host = r.host === G.me, idle = Date.now() - G.lastAt;
@@ -5121,18 +5126,23 @@ function onlineTick() {
 }
 function paintTimer() { const b = $('#tbar'); if (!b || !G.room?.deadline) return; const left = Math.max(0, G.room.deadline - Date.now()); b.style.width = (left / 300) + '%'; b.classList.toggle('low', left < 8000); }
 async function leaveOnline(quiet) {
-  const id = G.rid, r = G.room; if (!id || !user) return;
+  const {rid} = G, uid = user?.uid;
+  if (!rid || !uid || (G.mode !== 'online' && G.mode !== 'lobby')) return;
   stopOnline();
   try {
-    if (!r || r.status === 'lobby') {
-      if (r && r.host === user.uid) await deleteDoc(roomRef(id));
-      else await runTransaction(db, async tx => { const sn = await tx.get(roomRef(id)); if (!sn.exists()) return; const d = sn.data();
-        tx.update(roomRef(id), {players: d.players.filter(x => x !== user.uid), seats: seatsOf(d).filter(x => x !== user.uid)}); });
-    } else if (r.status === 'playing') {
-      await runTransaction(db, async tx => { const sn = await tx.get(roomRef(id)); if (!sn.exists()) return; const d = sn.data(), s = H.leave(JSON.parse(d.st), user.uid);
-        const left = H.active(s).filter(p => !isBotId(p));
-        tx.update(roomRef(id), {st: JSON.stringify(s), mv: s.moves, status: s.winner || !left.length ? 'done' : 'playing', deadline: Date.now() + 30000}); });
-    }
+    const ref = roomRef(rid);
+    await runTransaction(db, async tx => {
+      const room = (await tx.get(ref)).data();
+      if (!room || !room.players.includes(uid)) return;
+      if (room.status === 'lobby') {
+        if (room.host === uid) tx.delete(ref);
+        else tx.update(ref, {players:room.players.filter(player => player !== uid), seats:seatsOf(room).filter(player => player !== uid)});
+      } else if (room.status === 'playing') {
+        const game = H.leave(JSON.parse(room.st), uid);
+        const humanLeft = H.active(game).some(player => !isBotId(player));
+        tx.update(ref, {st:JSON.stringify(game), mv:game.moves, status:game.winner || !humanLeft ? 'done' : 'playing', deadline:Date.now() + 30000});
+      }
+    });
   } catch {}
 }
 
