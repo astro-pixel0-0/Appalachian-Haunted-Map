@@ -973,31 +973,63 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
 .welcome-heading h2:focus {
   outline: none;
 }
-.welcome-guide ul {
+.welcome-overview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 22px;
+  align-items: start;
+  gap: 8px 18px;
   margin: 0;
-  padding: 16px 0;
+  padding: 12px 0;
   list-style: none;
 }
-.welcome-guide li {
+.welcome-overview summary {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
+  grid-template-columns: 12px minmax(0, 1fr) 12px;
   align-items: start;
   gap: 8px;
+  padding: 6px 2px;
+  cursor: pointer;
+  list-style: none;
   color: var(--fro);
   font-size: 13px;
   line-height: 1.4;
 }
-.welcome-guide li .spr {
+.welcome-overview summary::-webkit-details-marker {
+  display: none;
+}
+.welcome-overview summary::after {
+  content: '+';
+  color: #a7b3a0;
+  text-align: center;
+  font: 700 14px/1.2 var(--px);
+}
+.welcome-overview details[open] summary::after {
+  content: '−';
+}
+.welcome-overview details[open] summary,
+.welcome-overview summary:hover {
+  background: var(--gra2);
+}
+.welcome-overview summary .spr {
   margin-top: 3px;
 }
-.welcome-guide li b {
+.welcome-overview summary b {
   display: block;
   margin-bottom: 2px;
   color: var(--ink);
   font: 500 15px/1.15 var(--px);
+}
+.welcome-feature-list {
+  margin: 4px 0 0 7px;
+  padding: 4px 0 3px 12px;
+  border-left: 1px solid var(--sag);
+  color: var(--fro);
+  font-size: 13px;
+  line-height: 1.45;
+  list-style: none;
+}
+.welcome-feature-list li + li {
+  margin-top: 6px;
 }
 .welcome-guide footer {
   display: flex;
@@ -1011,7 +1043,7 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
   margin: 0;
 }
 @media (max-width: 420px) {
-  .welcome-guide ul {
+  .welcome-overview {
     grid-template-columns: 1fr;
     gap: 10px;
   }
@@ -2243,16 +2275,53 @@ function showWelcomeGuide() {
   pendingWelcome.delete(account.uid);
   try { localStorage.removeItem(key); } catch {}
   const sections = [
-    ['pin', 'MAP', 'Explore sightings and mark your own.'],
-    ['people', 'GROUPS', 'Join a group and chat with researchers.'],
-    ['chat', 'FORUMS', 'Read and post in Campfire Talk.'],
-    ['robot', 'GAMES', 'Play Haunted and other mini-games.'],
-    ['doc', 'ARCHIVE', 'Browse case files or submit a record.'],
-    ['lock', 'PROFILE', 'Edit your profile and security settings.']
+    ['pin', 'MAP', 'Explore sightings and mark your own.', [
+      'Switch between Terrain, Satellite and Streets, with pixel and detailed display modes.',
+      'Search for places, sightings or coordinates and check the weather on the map.',
+      'Use Report to add a sighting with a category, location, description and photo.',
+      'Filter by category or show all, your own, your favorites or no report markers.',
+      'Use Me to see your location or share it with friends. Go live streams camera and audio, with a viewer chat and an approximate map marker.'
+    ]],
+    ['people', 'GROUPS', 'Join a group and chat with researchers.', [
+      'Find public groups or create a group with a place, meeting time and description.',
+      'Join private groups using an invite link or code.',
+      'See group details, members and meeting points on the map when available.',
+      'Send messages, photos, files and voice notes. Pop the chat out into its own window.'
+    ]],
+    ['chat', 'FORUMS', 'Read and post in Campfire Talk.', [
+      'Browse boards for sightings, expeditions, evidence, legends, abandoned places and general discussion.',
+      'Start a thread, reply or quote a post. Attach an image or a link and add a signature.',
+      'Search threads or sort by newest, latest activity, most replies or unanswered.',
+      'Open an author’s profile, manage your own posts and report content for review.'
+    ]],
+    ['robot', 'GAMES', 'Play the HAUNT card game.', [
+      'Play with 2–4 players, either online or against bots with adjustable difficulty.',
+      'Start a quick match, create a private table, invite friends or join with a room code.',
+      'Match cards by color or value, play matching cards together and hit BOO! when one card remains.',
+      'Check the card guide and rules in the games hub. Online turns last 30 seconds.'
+    ]],
+    ['doc', 'ARCHIVE', 'Browse case files or submit a record.', [
+      'Explore eight categories, from cryptids and haunted places to recordings and unsolved cases.',
+      'Search files and filter by category or source classification. Read sources and timelines in the dossier.',
+      'Save favorites, open linked places on the map and discuss files in Campfire Talk.',
+      'Submit your own records for review, track decisions and revise submissions when needed.'
+    ]],
+    ['lock', 'PROFILE', 'Edit your profile and security settings.', [
+      'Edit your name, bio, links, avatar, frame, banner and page background. Turn scene animation off if you prefer.',
+      'Find friends by nickname, manage friend requests and block or unblock accounts.',
+      'Choose who can see your profile details and online status.',
+      'Change your password or request a reset email in Security settings. Sign out or request account deletion from Account.',
+      'Send feedback from your profile. Use the speaker button in the top bar to toggle interface sounds.'
+    ]]
   ];
   sheet(`<section class="welcome-guide" aria-labelledby="welcome-title">
     <header class="welcome-heading"><small>WELCOME TO</small><h2 id="welcome-title" tabindex="-1">Appalachia Anomalies</h2></header>
-    <ul>${sections.map(([icon, title, description]) => `<li>${sprite(icon, 12)}<span><b>${title}</b>${description}</span></li>`).join('')}</ul>
+    <ul class="welcome-overview">${sections.map(([icon, title, description, features]) => `<li>
+      <details name="welcome-features">
+        <summary>${sprite(icon, 12)}<span><b>${title}</b>${description}</span></summary>
+        <ul class="welcome-feature-list">${features.map(feature => `<li>${esc(feature)}</li>`).join('')}</ul>
+      </details>
+    </li>`).join('')}</ul>
     <footer><button class="b" type="button" id="welcome-done">Got it</button></footer>
   </section>`);
   const done = $('#welcome-done');
