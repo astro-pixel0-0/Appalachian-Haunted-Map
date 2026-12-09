@@ -10,7 +10,7 @@ export const atlas = {
   map(id, options) {
     const target = document.getElementById(id);
     const view = new ol.View({center:project([37.5,-80.5]),zoom:7,minZoom:options.minZoom,maxZoom:19,constrainResolution:true});
-    const native = new ol.Map({target,view,controls:ol.control.defaults.defaults({rotate:false,attributionOptions:{collapsible:false}})});
+    const native = new ol.Map({target,view,pixelRatio:Math.min(window.devicePixelRatio || 1, 2),controls:ol.control.defaults.defaults({rotate:false,attributionOptions:{collapsible:false}})});
     let bounds = options.maxBounds;
     native.on('moveend', () => {
       if (!bounds) return;
@@ -36,7 +36,7 @@ export const atlas = {
     const el=document.createElement('div'); el.innerHTML=options.icon?.html||''; el.title=options.title||'';
     const overlay=new ol.Overlay({element:el,position:project(point),positioning:'center-center',stopEvent:true});
     let owner,popup,content;
-    const marker={point,addTo(group){if(group.addMarker){group.addMarker(this);return this;} owner=group;group.native.addOverlay(overlay);overlay.getElement().parentNode.style.zIndex=options.zIndexOffset||1;return this;},
+    const marker={point,getCoordinate:()=>overlay.getPosition(),addTo(group){if(group.addMarker){group.addMarker(this);return this;} owner=group;group.native.addOverlay(overlay);overlay.getElement().parentNode.style.zIndex=options.zIndexOffset||1;return this;},
       remove(){popup?.remove();owner?.native.removeOverlay(overlay);owner=null;},
       setLatLng(p){this.point=p;overlay.setPosition(project(p));return this;},
       on(type,fn){el.addEventListener(type,fn);return this;},
@@ -54,29 +54,107 @@ export const atlas = {
   polygon:(p,o)=>shape('polygon',p,o),polyline:(p,o)=>shape('line',p,o),circle:(p,o)=>shape('circle',p,o),circleMarker:(p,o)=>shape('dot',p,o)
 };
 
-function groupLayer(opts){
-  let owner,frame;const items=[],shown=new Set(),badges=[];
-  function refresh(){frame=0;if(!owner)return;
-    const cells=new Map(),visible=new Set();
-    for(const item of items){
-      const xy=owner.native.getPixelFromCoordinate(project(item.point));if(!xy)continue;
-      const key=xy.map(n=>Math.floor(n/opts.maxClusterRadius)).join(',');
-      if(!cells.has(key))cells.set(key,[]);cells.get(key).push(item);
+function groupLayer(opts) {
+  let owner, frame = 0, regroup = false;
+  const items = new Set(), shown = new Set(), badges = new Set();
+
+  function removeOutside(markers, extent) {
+    for (const marker of markers) {
+      if (!ol.extent.containsCoordinate(extent, marker.getCoordinate())) {
+        marker.remove();
+        markers.delete(marker);
+      }
     }
-    for(const badge of badges)badge.remove();badges.length=0;
-    for(const members of cells.values()){
-      if(members.length===1||owner.getZoom()>=19){members.forEach(m=>visible.add(m));continue;}
-      const point=members[0].point,icon=opts.iconCreateFunction?.({getChildCount:()=>members.length})||{html:'<div class="ulclus">'+members.length+'</div>'};
-      badges.push(atlas.marker(point,{icon}).on('click',()=>owner.setView(point,owner.getZoom()+2)).addTo(owner));
-    }
-    for(const m of shown)if(!visible.has(m)){m.remove();shown.delete(m);}
-    for(const m of visible)if(!shown.has(m)){m.addTo(owner);shown.add(m);}
   }
-  function schedule(){if(!frame)frame=requestAnimationFrame(refresh);}
-  return {addTo(map){this.remove();owner=map;if(opts){map.native.on('moveend',schedule);schedule();}else items.forEach(m=>m.addTo(owner));return this;},
-    addMarker(m){items.push(m);if(owner){if(opts)schedule();else m.addTo(owner);}},
-    clearLayers(){for(const m of [...items,...badges])m.remove();items.length=badges.length=0;shown.clear();},
-    remove(){if(!owner)return;owner.native.un('moveend',schedule);cancelAnimationFrame(frame);frame=0;for(const m of [...items,...badges])m.remove();shown.clear();badges.length=0;owner=null;}
+
+  function refresh() {
+    frame = 0;
+    const rebuild = regroup;
+    regroup = false;
+    const size = owner?.native.getSize();
+    if (!size?.[0] || !size[1]) return;
+    const radius = opts.maxClusterRadius;
+    const extent = ol.extent.buffer(owner.view.calculateExtent(size), radius * owner.view.getResolution());
+    if (!rebuild) {
+      removeOutside(shown, extent);
+      removeOutside(badges, extent);
+      return;
+    }
+
+    const cells = new Map(), visible = new Set();
+    const individual = owner.getZoom() >= 19;
+    for (const marker of items) {
+      const coordinate = marker.getCoordinate();
+      if (!ol.extent.containsCoordinate(extent, coordinate)) continue;
+      if (individual) { visible.add(marker); continue; }
+      const xy = owner.native.getPixelFromCoordinate(coordinate);
+      if (!xy) continue;
+      const key = xy.map(n => Math.floor(n / radius)).join(',');
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(marker);
+    }
+    for (const badge of badges) badge.remove();
+    badges.clear();
+    for (const members of cells.values()) {
+      if (members.length === 1) { visible.add(members[0]); continue; }
+      const point = members[0].point;
+      const icon = opts.iconCreateFunction?.({getChildCount: () => members.length})
+        || {html: '<div class="ulclus">' + members.length + '</div>'};
+      badges.add(atlas.marker(point, {icon}).on('click', () => owner.setView(point, owner.getZoom() + 2)).addTo(owner));
+    }
+    for (const marker of shown) if (!visible.has(marker)) { marker.remove(); shown.delete(marker); }
+    for (const marker of visible) if (!shown.has(marker)) { marker.addTo(owner); shown.add(marker); }
+  }
+
+  function scheduleTrim() { if (!frame) frame = requestAnimationFrame(refresh); }
+  function scheduleRefresh() { regroup = true; scheduleTrim(); }
+  function clearRendered() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    regroup = false;
+    for (const marker of shown) marker.remove();
+    for (const badge of badges) badge.remove();
+    shown.clear();
+    badges.clear();
+  }
+
+  return {
+    addTo(map) {
+      this.remove();
+      owner = map;
+      if (opts) {
+        map.native.on(['moveend','change:size'], scheduleRefresh);
+        map.view.on(['change:center','change:resolution'], scheduleTrim);
+        scheduleRefresh();
+      } else items.forEach(marker => marker.addTo(owner));
+      return this;
+    },
+    addMarker(marker) {
+      items.add(marker);
+      if (owner) {
+        if (opts) scheduleRefresh();
+        else marker.addTo(owner);
+      }
+    },
+    removeMarker(marker) {
+      if (!items.delete(marker)) return;
+      if (!opts || shown.delete(marker)) marker.remove();
+      if (opts && owner) scheduleRefresh();
+    },
+    clearLayers() {
+      if (opts) clearRendered();
+      else items.forEach(marker => marker.remove());
+      items.clear();
+    },
+    remove() {
+      if (!owner) return;
+      if (opts) {
+        owner.native.un(['moveend','change:size'], scheduleRefresh);
+        owner.view.un(['change:center','change:resolution'], scheduleTrim);
+        clearRendered();
+      } else items.forEach(marker => marker.remove());
+      owner = null;
+    }
   };
 }
 function shape(kind,points,o){
@@ -106,11 +184,11 @@ export function basemap(map,mode,name){
   };
   const [url,attributions,maxZoom]=sources[name];
   const pixel=mode!=='dt';
-  map.base=new ol.layer.Tile({className:mode==='px'?'tl-px':mode==='pxc'?'tl-pxc':'map-detail',zIndex:-1,source:new ol.source.XYZ({url,attributions,maxZoom,tileSize:pixel?512:256,interpolate:!pixel})});
+  map.base=new ol.layer.Tile({className:mode==='px'?'tl-px':mode==='pxc'?'tl-pxc':'map-detail',zIndex:-1,source:new ol.source.XYZ({url,attributions,maxZoom,tileSize:pixel?512:256,interpolate:!pixel,transition:0})});
   map.native.addLayer(map.base);
   // Satellite photos carry no names: lay Esri's reference tiles (roads, towns, borders) on top, kept crisp and unfiltered even in pixel mode
   if(name==='Satellite'){
-    const ref=(path,z,className)=>new ol.layer.Tile({className,zIndex:z,source:new ol.source.XYZ({url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/'+path+'/MapServer/tile/{z}/{y}/{x}',maxZoom:19,tileSize:256,attributions:'Labels © Esri'})});
+    const ref=(path,z,className)=>new ol.layer.Tile({className,zIndex:z,source:new ol.source.XYZ({url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/'+path+'/MapServer/tile/{z}/{y}/{x}',maxZoom:19,tileSize:256,transition:0,attributions:'Labels © Esri'})});
     map.refs=[ref('World_Transportation',-.6,'map-roads'),ref('World_Boundaries_and_Places',-.5,'map-places')];
     map.refs.forEach(l=>map.native.addLayer(l));
   }

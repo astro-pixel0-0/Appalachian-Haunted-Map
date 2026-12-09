@@ -1305,7 +1305,7 @@ body:has(#games.on) #fx{display:none}
 </feComponentTransfer></filter></svg>
 <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
 <script type="module">
-import {atlas, basemap} from "./map.js";
+import {atlas, basemap} from "./map.js?v=2";
 import {mountWallpaper} from './profile-scenes/picker.js';
 import {artURL, scenes} from './profile-scenes/catalog.js';
 import {motionEnabled, setMotion} from './profile-scenes/renderer.js';
@@ -1840,8 +1840,8 @@ document.addEventListener('pointerdown', e => {
 markerToggle.parentElement.onfocusout = e => {
   if (!markerToggle.parentElement.contains(e.relatedTarget)) openMarkerOptions(false);
 };
+const reportMarkers = new Map();
 function render() {
-  cluster.clearLayers();
   markerToggle.title = 'Report markers: '+markerModes[markerMode];
   paintMarkerToggle();
   markerToggle.setAttribute('aria-label', markerToggle.title);
@@ -1852,11 +1852,27 @@ function render() {
     if (markerMode === 'favorites') return markerFavorites.has(s.id);
     return markerMode === 'all';
   });
-  visible.forEach(s => {
-    atlas.marker([s.lat, s.lon], {icon: atlas.divIcon({className: '', html: `<div class="mk${s.id === selId ? ' sel' : ''}${s.priv ? ' priv' : ''}"${s.priv ? ' title="Private property"' : ''}>${catIco(s.category, 32)}</div>`, iconSize: [40, 40]}), title: s.title})
-      .on('click', () => showSighting(s)).addTo(cluster);
-  });
-  $('#cnt').textContent = visible.length; $('#cntw').textContent = visible.length === 1 ? 'report' : 'reports';
+  const visibleIds = new Set();
+  for (const sighting of visible) {
+    const {id} = sighting, selected = id === selId;
+    visibleIds.add(id);
+    const previous = reportMarkers.get(id);
+    if (previous?.sighting === sighting && previous.selected === selected) continue;
+    if (previous) cluster.removeMarker(previous.marker);
+    const icon = atlas.divIcon({html: `<div class="mk${selected ? ' sel' : ''}${sighting.priv ? ' priv' : ''}"${sighting.priv ? ' title="Private property"' : ''}>${catIco(sighting.category, 32)}</div>`});
+    const marker = atlas.marker([sighting.lat, sighting.lon], {icon, title: sighting.title})
+      .on('click', () => showSighting(sighting)).addTo(cluster);
+    reportMarkers.set(id, {sighting, selected, marker});
+  }
+  for (const [id, entry] of reportMarkers) {
+    if (visibleIds.has(id)) continue;
+    cluster.removeMarker(entry.marker);
+    reportMarkers.delete(id);
+  }
+  if ($('#cnt').textContent !== String(visible.length)) {
+    $('#cnt').textContent = visible.length;
+    $('#cntw').textContent = visible.length === 1 ? 'report' : 'reports';
+  }
 }
 let selId = null;
 // Reports are cached for the whole visit: each 1° latitude band is downloaded once,
@@ -1877,19 +1893,33 @@ async function syncNew() {
 }
 const forgetSighting = id => { scache.delete(id); seen.delete(id); };
 async function loadSightings(fresh = false) {
-  const b = map.getBounds(), lo = Math.floor(b.getSouth() / BAND), hi = Math.floor(b.getNorth() / BAND), need = [];
+  const bounds = map.getBounds(), lo = Math.floor(bounds.getSouth() / BAND), hi = Math.floor(bounds.getNorth() / BAND), need = [];
   for (let i = lo; i <= hi && need.length < 40; i++) if (!bandsLoaded.has(i)) need.push(i);
   try {
     if (need.length) { await Promise.all(need.map(loadBand)); if (!lastDelta) lastDelta = Date.now(); }
     if (fresh || Date.now() - lastDelta > 300000) await syncNew();
   } catch (e) { console.error(e); }
-  data = [...scache.values()].filter(x => x.lat > b.getSouth() && x.lat < b.getNorth() && x.lon > b.getWest() && x.lon < b.getEast() && okItem(x.authorID, x.id));
+  const current = map.getBounds();
+  const south = current.getSouth(), north = current.getNorth(), west = current.getWest(), east = current.getEast();
+  data = [...scache.values()].filter(x => x.lat > south && x.lat < north && x.lon > west && x.lon < east && okItem(x.authorID, x.id));
   render();
 }
 setInterval(() => { if (gateOpened && !document.hidden) loadSightings(true); }, 300000);
 map.on('moveend', () => { clearTimeout(timer); timer = setTimeout(loadSightings, 500); $('#zm').textContent = 'Zoom ' + map.getZoom(); wxSoon(); });
 const showLL = ll => { $('#clat').textContent = `${Math.abs(ll.lat).toFixed(5)}° ${ll.lat >= 0 ? 'N' : 'S'}`; $('#clon').textContent = `${Math.abs(ll.lng).toFixed(5)}° ${ll.lng >= 0 ? 'E' : 'W'}`; };
-map.on('mousemove', e => showLL(e.latlng)); map.on('move', () => { if (!matchMedia('(hover: hover)').matches) showLL(map.getCenter()); });
+let coordinateFrame, pendingCoordinates;
+function queueCoordinates(point) {
+  if (!point) return;
+  pendingCoordinates = point;
+  if (coordinateFrame) return;
+  coordinateFrame = requestAnimationFrame(() => {
+    coordinateFrame = 0;
+    showLL(pendingCoordinates);
+  });
+}
+const mapHasHover = matchMedia('(hover: hover)');
+map.on('mousemove', e => queueCoordinates(e.latlng));
+map.on('move', () => { if (!mapHasHover.matches) queueCoordinates(map.getCenter()); });
 showLL(map.getCenter()); $('#zm').textContent = 'Zoom ' + map.getZoom();
 // weather (Open-Meteo, free, no key)
 const WX = c => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Overcast' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorm';
