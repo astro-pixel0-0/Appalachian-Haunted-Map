@@ -951,14 +951,71 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
 
 /* ---------- 5. one voice for dialogs and forms ---------- */
 
-.welcome-heading{margin:0;padding:16px 12px;background:var(--gra2);text-align:center}
-.welcome-heading small{display:block;color:var(--sag);font-family:var(--px);font-size:13px;letter-spacing:2px}
-.welcome-heading h2{margin:9px 0 0;color:var(--ink);font:500 clamp(20px,5vw,32px)/1.2 var(--px);text-transform:uppercase;overflow-wrap:anywhere}
-.welcome-guide>p{margin:12px 0;color:var(--mut);line-height:1.45}
-.welcome-guide ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:0 0 12px}
-.welcome-guide li{display:grid;grid-template-columns:24px minmax(0,1fr);align-content:start;gap:8px;padding:8px;background:var(--gra2);font-size:13px;line-height:1.35}
-.welcome-guide li b{display:block;margin-bottom:3px;color:var(--ink);font-family:var(--px);font-weight:500}
-@media(max-width:420px){.welcome-guide ul{grid-template-columns:1fr}}
+.welcome-guide {
+  padding: 4px 4px 0;
+}
+.welcome-heading {
+  padding: 6px 0 16px;
+  border-bottom: 1px solid var(--gra2);
+}
+.welcome-heading small {
+  display: block;
+  color: #a7b3a0;
+  font: 500 14px/1.2 var(--px);
+  letter-spacing: .12em;
+}
+.welcome-heading h2 {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font: 700 clamp(24px, 5vw, 36px)/1.1 var(--px);
+  text-transform: uppercase;
+}
+.welcome-heading h2:focus {
+  outline: none;
+}
+.welcome-guide ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 22px;
+  margin: 0;
+  padding: 16px 0;
+  list-style: none;
+}
+.welcome-guide li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  color: var(--fro);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.welcome-guide li .spr {
+  margin-top: 3px;
+}
+.welcome-guide li b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font: 500 15px/1.15 var(--px);
+}
+.welcome-guide footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--gra2);
+}
+#welcome-done {
+  width: auto;
+  min-width: 100px;
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .welcome-guide ul {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
 #sheetBody>h2,#sheetBody>h3{font-family:var(--px);font-weight:500;font-size:20px;letter-spacing:.5px;line-height:1.2;margin:2px 0 10px;display:flex;align-items:center;gap:8px}
 #sheetBody>label:not(.ck),#sheetBody>.lbl{display:block;font-size:12px;color:var(--mut);margin-top:10px}
 #sheetBody>p{margin:6px 0 10px;line-height:1.5}
@@ -2186,25 +2243,24 @@ function showWelcomeGuide() {
   pendingWelcome.delete(account.uid);
   try { localStorage.removeItem(key); } catch {}
   const sections = [
-    ['pin', 'MAP', 'Explore reports on the map or place a marker for your own sighting.'],
-    ['people', 'GROUPS', 'Join groups and chat with other researchers.'],
-    ['chat', 'FORUMS', 'Start a topic or join a Campfire Talk discussion.'],
+    ['pin', 'MAP', 'Explore sightings and mark your own.'],
+    ['people', 'GROUPS', 'Join a group and chat with researchers.'],
+    ['chat', 'FORUMS', 'Read and post in Campfire Talk.'],
     ['robot', 'GAMES', 'Play Haunted and other mini-games.'],
-    ['doc', 'ARCHIVE', 'Search case files or submit a record for review.'],
-    ['lock', 'PROFILE', 'Customise your profile and manage your account security.']
+    ['doc', 'ARCHIVE', 'Browse case files or submit a record.'],
+    ['lock', 'PROFILE', 'Edit your profile and security settings.']
   ];
   sheet(`<section class="welcome-guide" aria-labelledby="welcome-title">
-    <header class="welcome-heading sunken"><small>WELCOME TO</small><h2 id="welcome-title">Appalachia Anomalies</h2></header>
-    <p>Here’s what you can do on your first visit.</p>
-    <ul>${sections.map(([icon, title, description]) => `<li class="sunken">${sprite(icon, 24)}<span><b>${title}</b>${description}</span></li>`).join('')}</ul>
-    <button class="b" type="button" id="welcome-done">Got it</button>
+    <header class="welcome-heading"><small>WELCOME TO</small><h2 id="welcome-title" tabindex="-1">Appalachia Anomalies</h2></header>
+    <ul>${sections.map(([icon, title, description]) => `<li>${sprite(icon, 12)}<span><b>${title}</b>${description}</span></li>`).join('')}</ul>
+    <footer><button class="b" type="button" id="welcome-done">Got it</button></footer>
   </section>`);
   const done = $('#welcome-done');
   done.onclick = closeSheet;
   done.closest('section').onkeydown = event => {
     if (event.key === 'Escape') closeSheet();
   };
-  done.focus({preventScroll:true});
+  $('#welcome-title').focus({preventScroll:true});
 }
 
 // ---------- auth ----------
