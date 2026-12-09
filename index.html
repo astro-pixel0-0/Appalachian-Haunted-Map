@@ -950,6 +950,15 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
 .medot i{box-shadow:0 0 0 2px #10141A}
 
 /* ---------- 5. one voice for dialogs and forms ---------- */
+
+.welcome-heading{margin:0;padding:16px 12px;background:var(--gra2);text-align:center}
+.welcome-heading small{display:block;color:var(--sag);font-family:var(--px);font-size:13px;letter-spacing:2px}
+.welcome-heading h2{margin:9px 0 0;color:var(--ink);font:500 clamp(20px,5vw,32px)/1.2 var(--px);text-transform:uppercase;overflow-wrap:anywhere}
+.welcome-guide>p{margin:12px 0;color:var(--mut);line-height:1.45}
+.welcome-guide ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:0 0 12px}
+.welcome-guide li{display:grid;grid-template-columns:24px minmax(0,1fr);align-content:start;gap:8px;padding:8px;background:var(--gra2);font-size:13px;line-height:1.35}
+.welcome-guide li b{display:block;margin-bottom:3px;color:var(--ink);font-family:var(--px);font-weight:500}
+@media(max-width:420px){.welcome-guide ul{grid-template-columns:1fr}}
 #sheetBody>h2,#sheetBody>h3{font-family:var(--px);font-weight:500;font-size:20px;letter-spacing:.5px;line-height:1.2;margin:2px 0 10px;display:flex;align-items:center;gap:8px}
 #sheetBody>label:not(.ck),#sheetBody>.lbl{display:block;font-size:12px;color:var(--mut);margin-top:10px}
 #sheetBody>p{margin:6px 0 10px;line-height:1.5}
@@ -1455,7 +1464,12 @@ new MutationObserver(ms => { for (const m of ms) { const t = m.target.nodeType =
 
 // ---------- sheet ----------
 const sheet = (html, lock) => { $('#sheetBody').innerHTML = `<div class="shead"><span>APPALACHIA.EXE</span>${lock ? '' : '<button class="shx" aria-label="Close" title="Close">✕</button>'}</div>` + html; $('#sheetBody').scrollTop = 0; $('#sheetBody').style.backgroundImage = ''; $('#sheetBody').style.animation = ''; $('#sheetBody').style.backgroundColor = ''; if (!$('#sheet').classList.contains('open')) sfx('open'); $('#sheet').classList.add('open'); $('#sheet').dataset.lock = lock ? '1' : ''; };
-const closeSheet = () => { if ($('#sheet').classList.contains('open')) sfx('close'); $('#sheet').classList.remove('open'); };
+const closeSheet = () => {
+  if (!$('#sheet').classList.contains('open')) return;
+  sfx('close');
+  $('#sheet').classList.remove('open');
+  queueMicrotask(showWelcomeGuide);
+};
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && !e.currentTarget.dataset.lock) closeSheet(); });
 const toast = m => { sheet(`<p>${esc(m)}</p><button class="b" id="x">OK</button>`); setTimeout(() => sfx(/could not|invalid|fail|denied|too large|not supported|unavailable|expired/i.test(m) ? 'error' : 'success'), 60); $('#x').onclick = closeSheet; };
 
@@ -2155,6 +2169,44 @@ function termsDoc() { infoModal(sprite('doc', 16) + ' TERMS OF USE', `<p class="
   <h4>9. Ending your account</h4><p>You can delete your account at any time in ACCOUNT settings. We may close accounts that break these terms.</p>
   <h4>10. Changes and contact</h4><p>We may update these terms; we'll change the date above and show a notice for important changes. Continuing to use the site means you accept the new terms. Contact: <a href="mailto:${FEEDBACK_TO}">${FEEDBACK_TO}</a>.</p>`); }
 
+
+const pendingWelcome = new Set();
+let welcomeCheckedUid = '';
+function queueWelcome(uid) {
+  pendingWelcome.add(uid);
+  try { localStorage.setItem('welcome-guide:' + uid, 'pending'); } catch {}
+}
+function showWelcomeGuide() {
+  const account = auth.currentUser;
+  if (!account?.emailVerified || account.uid !== welcomeCheckedUid || $('#sheet').classList.contains('open')) return;
+  const key = 'welcome-guide:' + account.uid;
+  let pending = pendingWelcome.has(account.uid);
+  try { pending ||= localStorage.getItem(key) === 'pending'; } catch {}
+  if (!pending) return;
+  pendingWelcome.delete(account.uid);
+  try { localStorage.removeItem(key); } catch {}
+  const sections = [
+    ['pin', 'MAP', 'Explore reports on the map or place a marker for your own sighting.'],
+    ['people', 'GROUPS', 'Join groups and chat with other researchers.'],
+    ['chat', 'FORUMS', 'Start a topic or join a Campfire Talk discussion.'],
+    ['robot', 'GAMES', 'Play Haunted and other mini-games.'],
+    ['doc', 'ARCHIVE', 'Search case files or submit a record for review.'],
+    ['lock', 'PROFILE', 'Customise your profile and manage your account security.']
+  ];
+  sheet(`<section class="welcome-guide" aria-labelledby="welcome-title">
+    <header class="welcome-heading sunken"><small>WELCOME TO</small><h2 id="welcome-title">Appalachia Anomalies</h2></header>
+    <p>Here’s what you can do on your first visit.</p>
+    <ul>${sections.map(([icon, title, description]) => `<li class="sunken">${sprite(icon, 24)}<span><b>${title}</b>${description}</span></li>`).join('')}</ul>
+    <button class="b" type="button" id="welcome-done">Got it</button>
+  </section>`);
+  const done = $('#welcome-done');
+  done.onclick = closeSheet;
+  done.closest('section').onkeydown = event => {
+    if (event.key === 'Escape') closeSheet();
+  };
+  done.focus({preventScroll:true});
+}
+
 // ---------- auth ----------
 function authSheet(msg = '', signup0 = true) {
   let signup = signup0;
@@ -2170,7 +2222,10 @@ function authSheet(msg = '', signup0 = true) {
      const em = $('#em').value.trim(), pw = $('#pw').value;
      try {
        if (signup && !$('#age13').checked) { $('#e').textContent = 'Please confirm you are 13 or older and agree to the rules.'; return; }
-       if (signup) { const r = await createUserWithEmailAndPassword(auth, em, pw); await updateProfile(r.user, {displayName: ($('#n').value.trim() || 'User').slice(0, 30)});
+       if (signup) { const displayName = ($('#n').value.trim() || 'User').slice(0, 30);
+         const r = await createUserWithEmailAndPassword(auth, em, pw);
+         queueWelcome(r.user.uid);
+         await updateProfile(r.user, {displayName});
          await sendEmailVerification(r.user); user = auth.currentUser; verifySheet(true); }
        else { await signInWithEmailAndPassword(auth, em, pw); closeSheet(); }
      } catch (e) { $('#e').textContent = ({'auth/email-already-in-use': 'Email already registered.', 'auth/weak-password': 'Password too short.', 'auth/invalid-credential': 'Wrong email or password.', 'auth/invalid-email': 'Invalid email.'})[e.code] || e.code; }
@@ -2186,7 +2241,12 @@ function verifySheet(sent) {
     if (user.emailVerified) { closeSheet(); profile(); } else $('#m').textContent = 'Not verified yet.'; };
 }
 handleActionLink();
-onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); if (u) deletionGate(u).then(g => { if (!g) banCheck(); }); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
+onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); welcomeCheckedUid = ''; if (u) deletionGate(u).then(g => {
+  if (g || auth.currentUser?.uid !== u.uid) return;
+  banCheck();
+  welcomeCheckedUid = u.uid;
+  showWelcomeGuide();
+}); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
 const pPanel = (title, body, extra = '', ic = '') => `<section class="panel win${/^ADMIN/.test(title) ? ' adm' : ''}"${extra}><div class="tbar">${ic ? sprite(ic, 14) : ''}<span>${title}</span></div><div class="pad">${body}</div></section>`;
 // ---------- access gate: the site is only for signed-in users with a verified email ----------
 let gateOpened = false;
@@ -2196,7 +2256,7 @@ function gateSync() {
   const ok = !!user && user.emailVerified;
   syncArchive();
   g.classList.toggle('off', ok); document.body.classList.toggle('gated', !ok);
-  if (ok) { if (!gateOpened) { gateOpened = true; loadSightings(); setTimeout(() => map.invalidateSize(), 60); } return; }
+  if (ok) { queueMicrotask(showWelcomeGuide); if (!gateOpened) { gateOpened = true; loadSightings(); setTimeout(() => map.invalidateSize(), 60); } return; }
   gateOpened = false;
   if (!authReady && !user) { body.innerHTML = head + '<p class="meta">Checking your account…</p>'; return; }
   if (!user) {
