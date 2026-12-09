@@ -1037,6 +1037,36 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
   padding-top: 12px;
   border-top: 1px solid var(--gra2);
 }
+.welcome-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.welcome-optout {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+#welcome-optout-status {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  color: var(--mut);
+  font-size: 12px;
+}
+#welcome-optout-status:empty {
+  display: none;
+}
+#welcome-optout-status.err {
+  color: var(--red);
+}
 #welcome-done {
   width: auto;
   min-width: 100px;
@@ -1283,7 +1313,7 @@ import * as cfg from './config.js';
 const firebaseConfig = cfg.firebaseConfig;
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, deleteUser, EmailAuthProvider, reauthenticateWithCredential, updatePassword, confirmPasswordReset, verifyPasswordResetCode, applyActionCode } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, addDoc, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, getCountFromServer, runTransaction, updateDoc, query, where, orderBy, limit, startAfter, limitToLast, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, addDoc, doc, setDoc, getDoc, getDocFromServer, getDocs, deleteDoc, onSnapshot, writeBatch, getCountFromServer, runTransaction, updateDoc, query, where, orderBy, limit, startAfter, limitToLast, serverTimestamp, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {boardChips, boardIndex, forumGlyph, masthead, postExtras, watchForumBanner} from './forum-ui.js?v=3';
 
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
@@ -2259,21 +2289,24 @@ function termsDoc() { infoModal(sprite('doc', 16) + ' TERMS OF USE', `<p class="
   <h4>10. Changes and contact</h4><p>We may update these terms; we'll change the date above and show a notice for important changes. Continuing to use the site means you accept the new terms. Contact: <a href="mailto:${FEEDBACK_TO}">${FEEDBACK_TO}</a>.</p>`); }
 
 
-const pendingWelcome = new Set();
-let welcomeCheckedUid = '';
-function queueWelcome(uid) {
-  pendingWelcome.add(uid);
-  try { localStorage.setItem('welcome-guide:' + uid, 'pending'); } catch {}
-}
-function showWelcomeGuide() {
+const shownWelcome = new Set();
+let welcomeCheckedUid = '', welcomePreference;
+const welcomePreferenceRef = uid => doc(db, 'users', uid, 'preferences', 'welcome');
+async function showWelcomeGuide() {
   const account = auth.currentUser;
-  if (!account?.emailVerified || account.uid !== welcomeCheckedUid || $('#sheet').classList.contains('open')) return;
-  const key = 'welcome-guide:' + account.uid;
-  let pending = pendingWelcome.has(account.uid);
-  try { pending ||= localStorage.getItem(key) === 'pending'; } catch {}
-  if (!pending) return;
-  pendingWelcome.delete(account.uid);
-  try { localStorage.removeItem(key); } catch {}
+  const canShow = () => auth.currentUser === account && account?.emailVerified
+    && account.uid === welcomeCheckedUid && !shownWelcome.has(account.uid)
+    && !$('#sheet').classList.contains('open');
+  if (!canShow()) return;
+  if (welcomePreference?.uid !== account.uid) {
+    welcomePreference = {
+      uid: account.uid,
+      // If the preference is unavailable, keep the guide closed for this visit.
+      read: getDocFromServer(welcomePreferenceRef(account.uid)).then(snapshot => snapshot.exists()).catch(() => true)
+    };
+  }
+  if (await welcomePreference.read || !canShow()) return;
+  shownWelcome.add(account.uid);
   const sections = [
     ['pin', 'MAP', 'Explore sightings and mark your own.', [
       'Switch between Terrain, Satellite and Streets, with pixel and detailed display modes.',
@@ -2322,8 +2355,28 @@ function showWelcomeGuide() {
         <ul class="welcome-feature-list">${features.map(feature => `<li>${esc(feature)}</li>`).join('')}</ul>
       </details>
     </li>`).join('')}</ul>
-    <footer><button class="b" type="button" id="welcome-done">Got it</button></footer>
+    <footer><div class="welcome-actions">
+      <label class="welcome-optout"><input id="welcome-optout" type="checkbox" aria-describedby="welcome-optout-status"> Don’t show again</label>
+      <button class="b" type="button" id="welcome-done">Got it</button>
+      <p id="welcome-optout-status" role="status"></p>
+    </div></footer>
   </section>`);
+  const optout = $('#welcome-optout'), status = $('#welcome-optout-status');
+  optout.onchange = async () => {
+    if (!optout.checked || auth.currentUser !== account) return;
+    optout.disabled = true;
+    status.classList.remove('err');
+    status.textContent = 'Saving preference…';
+    try {
+      await setDoc(welcomePreferenceRef(account.uid), {dismissed: true});
+      status.textContent = 'Preference saved to your account.';
+    } catch {
+      optout.disabled = false;
+      optout.checked = false;
+      status.classList.add('err');
+      status.textContent = 'Could not save your preference. Tick the box to try again.';
+    }
+  };
   const done = $('#welcome-done');
   done.onclick = closeSheet;
   done.closest('section').onkeydown = event => {
@@ -2349,7 +2402,6 @@ function authSheet(msg = '', signup0 = true) {
        if (signup && !$('#age13').checked) { $('#e').textContent = 'Please confirm you are 13 or older and agree to the rules.'; return; }
        if (signup) { const displayName = ($('#n').value.trim() || 'User').slice(0, 30);
          const r = await createUserWithEmailAndPassword(auth, em, pw);
-         queueWelcome(r.user.uid);
          await updateProfile(r.user, {displayName});
          await sendEmailVerification(r.user); user = auth.currentUser; verifySheet(true); }
        else { await signInWithEmailAndPassword(auth, em, pw); closeSheet(); }
@@ -2366,7 +2418,10 @@ function verifySheet(sent) {
     if (user.emailVerified) { closeSheet(); profile(); } else $('#m').textContent = 'Not verified yet.'; };
 }
 handleActionLink();
-onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); welcomeCheckedUid = ''; if (u) deletionGate(u).then(g => {
+onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); welcomeCheckedUid = ''; if (previousUid !== u?.uid) {
+  welcomePreference = undefined;
+  if ($('#sheet.open .welcome-guide')) closeSheet();
+} if (u) deletionGate(u).then(g => {
   if (g || auth.currentUser?.uid !== u.uid) return;
   banCheck();
   welcomeCheckedUid = u.uid;
@@ -3043,6 +3098,7 @@ async function deleteMyProfileData() {
   try { const rq = await getDocs(collection(db, `requests/${uid}/in`)); for (const d of rq.docs) await deleteDoc(d.ref).catch(() => {}); } catch {}
   await deleteDoc(doc(db, 'users', uid)).catch(() => {});
   await deleteDoc(doc(db, 'private', uid)).catch(() => {});
+  await deleteDoc(welcomePreferenceRef(uid));
 }
 
 // ---------- account: 48-hour deletion grace period ----------
@@ -3079,7 +3135,7 @@ async function deletionGate(u) {
     <p class="err" id="e"></p><button class="b" id="rs">Restore my account</button><button class="b s" id="kp">Keep it deleted</button>`, true);
   $('#rs').onclick = async () => {
     $('#rs').disabled = true;
-    try { if (v.profile) await setDoc(doc(db, 'users', u.uid), v.profile); await deleteDoc(doc(db, 'deletion', u.uid)); closeSheet(); toast('Welcome back! Your account has been restored.'); profile(); }
+    try { if (v.profile) await setDoc(doc(db, 'users', u.uid), v.profile); await deleteDoc(doc(db, 'deletion', u.uid)); welcomeCheckedUid = u.uid; closeSheet(); toast('Welcome back! Your account has been restored.'); profile(); }
     catch { $('#e').textContent = 'Could not restore. Try again.'; $('#rs').disabled = false; }
   };
   $('#kp').onclick = async () => { closeSheet(); await signOut(auth); };
