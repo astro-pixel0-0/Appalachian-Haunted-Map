@@ -6,10 +6,16 @@ service cloud.firestore {
     // signed in with a verified email (used for reading: the site is members-only)
     function member() { return request.auth != null && request.auth.token.email_verified == true; }
     function verified() { return request.auth != null && request.auth.token.email_verified == true && !banned(); }
-    function isAdmin() { return verified() && request.auth.token.email == 'danrabbit333@gmail.com'; }
+    // admins are the accounts that have a document admins/{their uid}; it can only be created by hand in the Firebase console
+    function isAdmin() { return verified() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
     function mine() { return request.resource.data.authorID == request.auth.uid; }
     function owner() { return request.auth != null && resource.data.authorID == request.auth.uid; }
     function isMember(gid) { return request.auth != null && exists(/databases/$(db)/documents/groups/$(gid)/members/$(request.auth.uid)); }
+
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
 
     match /sightings/{id} {
       allow read: if member();
