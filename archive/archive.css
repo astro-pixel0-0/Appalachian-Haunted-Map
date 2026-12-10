@@ -80,18 +80,42 @@
 
 .arc-filter{display:inline-flex;align-items:center;gap:4px;min-width:0}.arc-filter select{min-width:0}
 
-/* ---- phone polish: more room for records, bigger touch targets, sticky dossier actions ---- */
+/* ---- phone layout: search + chips on top, full-screen dossier with a back bar (phones only) ---- */
+.arc-chips,.arc-back{display:none}
 @media(max-width:760px){
-  .arc-mast{padding:5px 8px;gap:8px}.arc-mast p{display:none}.arc-emblem{width:30px;height:30px}.arc-emblem i{--s:24px!important}.arc-mast h1{font-size:18px;line-height:1.15}
-  #archive[data-pane=dossier] .arc-tools{display:none}
-  .arc-menu summary{display:inline-block;line-height:32px;padding:4px 11px}.arc-tree summary{min-height:40px;display:flex;align-items:center}
+  .arc-titlebar,.arc-mast,.arc-mobile,.arc-tree,.arc-menu,.arc-status-count{display:none!important}
+  .arc-window.is-admin .arc-menu{display:flex!important}
+  .arc-menu summary{display:inline-block;line-height:32px;padding:4px 11px}
   .arc-menu details>div button{min-height:44px}
-  .arc-tools input,.arc-tools select,.arc-find input{font-size:16px;min-height:42px}.arc-tools select{min-width:0}.arc-tools>button{min-height:42px}
-  .arc-mobile button{min-height:44px;font-size:16px}
-  .arc-mobile button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #84977A}
-  .arc-index tbody tr{min-height:56px}
-  .arc-pages button{min-height:40px}
-  .arc-actions{position:sticky;bottom:0;z-index:2;margin:16px -12px 0;padding:8px 12px;background:#20262c;border-top:1px solid #3a4552}
-  .arc-actions button{min-height:42px}
+  /* top: search, then classification + add */
+  .arc-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px;border-top:0}
+  .arc-find{grid-column:1;min-width:0}
+  .arc-tools>button{grid-column:2;grid-row:1;min-height:44px;padding:4px 12px}
+  .arc-filter{grid-column:1/-1;grid-row:2}.arc-filter select{flex:1;width:100%}
+  .arc-tools input,.arc-tools select,.arc-find input{font-size:16px;min-height:44px}
+  /* category chips: one horizontal strip */
+  .arc-chips{display:flex;gap:6px;flex:none;overflow-x:auto;padding:6px 8px 8px;background:#2b3540;border-bottom:1px solid #101820;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .arc-chips::-webkit-scrollbar{display:none}
+  .arc-chips button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:4px 13px 4px 9px;white-space:nowrap;font:15px var(--arc-pixel)}
+  .arc-chips button .arc-icon{--s:22px!important}
+  .arc-chips button[aria-pressed=true]{color:#e1e9d8;border-color:#84977A;box-shadow:inset 0 -3px 0 #84977A;background:#39473e}
+  .arc-chips .sep{flex:none;width:1px;margin:6px 2px;background:#53616c}
+  /* list = whole screen */
+  .arc-work{flex-direction:column;padding:0;gap:0}
+  .arc-work>aside{display:none!important}
+  #archive[data-pane=directory] .arc-index,#archive[data-pane=records] .arc-index{display:flex;flex:1;border:0;box-shadow:none;padding:0}
+  .arc-index h2{padding:6px 10px;font-size:14px}
+  .arc-index tbody tr{min-height:58px}
+  .arc-pages button{min-height:44px}
+  /* dossier = whole screen with back bar */
+  #archive[data-pane=dossier] .arc-tools,#archive[data-pane=dossier] .arc-chips{display:none}
+  #archive[data-pane=dossier] .arc-dossier{display:flex;flex:1;border:0;box-shadow:none;padding:0}
+  .arc-dossier h2{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .arc-back{display:flex;align-items:center;gap:8px;flex:none;width:100%;min-height:48px;padding:6px 14px;font:16px var(--arc-pixel);text-align:left;border-width:0 0 1px!important;box-shadow:none!important;background:#2b3540!important}
+  .arc-back::before{content:'';width:10px;height:10px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);margin:0 4px 0 6px}
+  .arc-paper{padding:14px}
   .arc-file-body{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .arc-actions{position:sticky;bottom:0;z-index:2;margin:16px -14px 0;padding:8px 14px;background:#20262c;border-top:1px solid #3a4552}
+  .arc-actions button{min-height:44px;flex:1 1 auto;justify-content:center}
+  .arc-status{padding:4px 8px}
 }

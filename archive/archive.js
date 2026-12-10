@@ -32,20 +32,22 @@ export function mountArchive(root,ctx,initialId='') {
     ['Search',[['find','Find files…','search'],['clear','Clear filters']]],
     ['Help',[['guide','Archive guide','help']]]
   ];
-  root.innerHTML=`<div class="arc-window"><header class="arc-titlebar">${icon('terminal')}<strong>ARCHIVE.EXE</strong><span>Appalachia Anomalies</span></header>
+  root.innerHTML=`<div class="arc-window${admin?' is-admin':''}"><header class="arc-titlebar">${icon('terminal')}<strong>ARCHIVE.EXE</strong><span>Appalachia Anomalies</span></header>
   <nav class="arc-menu" aria-label="Archive menu">${menus.map(([name,items])=>`<details><summary>${name}</summary><div>${items.map(args=>btn(...args)).join('')}</div></details>`).join('')}</nav>
   <header class="arc-mast"><div class="arc-emblem">${icon('terminal',48)}</div><div><h1>Appalachian Research Database</h1><p>Field records &amp; regional folklore</p></div></header>
-  <div class="arc-tools"><label class="arc-find">${icon('search')}<input type="search" aria-label="Search archive files" placeholder="Search files, places, sources…" autocomplete="off"></label>
+  <div class="arc-tools"><label class="arc-find">${icon('search')}<input type="search" aria-label="Search archive files" placeholder="${matchMedia('(max-width:760px)').matches?'Search the archive…':'Search files, places, sources…'}" autocomplete="off"></label>
   <label class="arc-filter">${icon('filter')}<select aria-label="Filter by classification"><option value="">All classifications</option>${Object.entries(grades).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label>
   ${btn('submit','Add record','write')}</div>
+  <nav class="arc-chips" aria-label="Archive sections"><button data-dir="catalog">${icon('cabinet',22)}All files</button>${btn('favorites','Favorites','star')}${btn('mine','Mine','contributors')}${admin?btn('queue','Queue','file'):''}<span class="sep"></span>${Object.entries(categories).map(([k,n])=>`<button data-cat="${k}">${icon(k,22)}${n}</button>`).join('')}${btn('guide','Guide','help')}</nav>
   <nav class="arc-mobile" aria-label="Archive panes">${['Directory','Records','Dossier'].map(n=>`<button data-pane="${n.toLowerCase()}">${n}</button>`).join('')}</nav>
   <div class="arc-work"><aside class="arc-tree"><h2>Directory</h2><div class="arc-tree-inner"><details open><summary>${icon('cabinet')}Research archive</summary><div class="arc-branches">
     <button data-dir="catalog">${icon('cabinet')}All files</button>${Object.entries(categories).map(([k,n])=>`<button data-cat="${k}">${icon(k,32)}${n}</button>`).join('')}</div></details>
     <div class="arc-personal">${btn('favorites','Favorites','star')}${btn('mine','My submissions','contributors')}${admin?btn('queue','Review queue','file'):''}</div></div></aside>
     <section class="arc-index"><h2 id="arc-list-title">File index</h2><div class="arc-list-scroll"><table aria-labelledby="arc-list-title"><thead><tr><th>Record</th><th>Class</th></tr></thead><tbody></tbody></table><p class="arc-empty" hidden></p></div><div class="arc-pages" hidden>${btn('prev','Previous')}<span></span>${btn('next','Next')}</div></section>
-    <article class="arc-dossier" aria-label="Selected dossier"><h2>Dossier</h2><div class="arc-file-body"></div></article></div>
+    <article class="arc-dossier" aria-label="Selected dossier"><button type="button" class="arc-back" data-back>Back to files</button><h2>Dossier</h2><div class="arc-file-body"></div></article></div>
   <footer class="arc-status"><span role="status"></span><span class="arc-status-count"></span></footer></div>`;
-  const pane=name=>{root.dataset.pane=name;root.querySelectorAll('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));};
+  let listScroll=0;
+  const pane=name=>{if(root.dataset.pane==='records'&&name==='dossier')listScroll=el('.arc-list-scroll').scrollTop;root.dataset.pane=name;if(name==='records')requestAnimationFrame(()=>{if(active)el('.arc-list-scroll').scrollTop=listScroll;});root.querySelectorAll('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===name)));};
   pane(initialId?'dossier':'records');
   function closeMenus(){root.querySelectorAll('.arc-menu details[open]').forEach(d=>d.open=false);}
   document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.arc-menu'))closeMenus();},{signal:own.signal});
@@ -101,10 +103,11 @@ export function mountArchive(root,ctx,initialId='') {
     el('tbody').innerHTML=shown.map(f=>`<tr data-row="${esc(f.id)}" class="${selected===f.id?'arc-selected':''}"><td><button data-file="${esc(f.id)}" aria-pressed="${selected===f.id}">${icon(f.category,32)}<span><small>${esc(fileCode(f))}</small>${esc(f.title)}</span></button></td><td><span class="arc-chip" data-grade="${esc(f.grade)}">${esc(f.status==='published'?grades[f.grade]:statusNames[f.status])}</span></td></tr>`).join('');
     const empty=el('.arc-index .arc-empty');empty.hidden=!!shown.length;
     empty.textContent=pending?'Reading files…':errors.has(currentScope)?'Files unavailable. Use Retry below.':scope==='favorites'&&!term?'No saved files in this selection.':'No files match this selection.';
-    root.querySelectorAll('[data-cat],[data-dir],.arc-personal button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cat?category===b.dataset.cat:!category&&scope===(b.dataset.dir||b.dataset.do))));
+    root.querySelectorAll('[data-cat],[data-dir],.arc-personal button,.arc-chips [data-do]:not([data-do=guide])').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cat?category===b.dataset.cat:!category&&scope===(b.dataset.dir||b.dataset.do))));
     el('.arc-pages').hidden=totalPages<=1;el('.arc-pages span').textContent=page+' / '+totalPages;
     el('[data-do=prev]').disabled=page===1;el('[data-do=next]').disabled=page>=totalPages;
     drawDossier(selectedFile);
+    {const bar=el('.arc-chips'),on=bar.querySelector('[aria-pressed=true]');if(on&&bar.clientWidth&&bar.dataset.on!==on.textContent){bar.dataset.on=on.textContent;bar.scrollTo({left:on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2,behavior:'smooth'});}}
     root.querySelectorAll('[data-do=favorite]').forEach(b=>b.disabled=changingFavorite||!ready.has('favorites')||selectedFile?.status!=='published');
     el('.arc-status [role=status]').innerHTML=errors.size?`Connection error · ${esc([...errors].map(k=>groups[k]||k).join(', '))} ${btn('retry','Retry','revise')}`:pending?'Reading database…':esc(message||'Ready');
     el('.arc-status-count').textContent=`${matches.length} ${matches.length===1?'file':'files'}`;
@@ -180,6 +183,7 @@ export function mountArchive(root,ctx,initialId='') {
     closeMenus();
     if(row){requested='';selected=row.dataset.row;pane('dossier');draw();el('.arc-file-body').scrollTop=0;
       if(matchMedia('(max-width:760px)').matches)el('.arc-dossier h2').focus();else root.querySelector('[aria-pressed=true][data-file]')?.focus({preventScroll:true});return;}
+    if(b.hasAttribute('data-back')){pane('records');return;}
     if(b.dataset.pane){pane(b.dataset.pane);return;}
     if(b.dataset.cat||b.dataset.dir){changeScope('catalog',b.dataset.cat);return;}
     const action=b.dataset.do,f=selectedFile;
@@ -206,8 +210,8 @@ export function mountArchive(root,ctx,initialId='') {
     }catch{if(active)ctx.toast('Could not complete the archive action. Check your connection and permissions.');}
   },{signal:own.signal});
   el('.arc-dossier h2').tabIndex=-1;
-  // phones: swipe sideways to move between Directory / Records / Dossier
-  {const order=['directory','records','dossier'];let sx=0,sy=0,t0=0,track=false;
+  // phones: swipe sideways to go between the list and the dossier
+  {const order=['records','dossier'];let sx=0,sy=0,t0=0,track=false;
     const work=el('.arc-work');
     work.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;t0=Date.now();
       track=e.touches.length===1&&matchMedia('(max-width:760px)').matches&&!e.target.closest('input,select,textarea,.arc-source-row');},{passive:true,signal:own.signal});
