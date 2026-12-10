@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Appalachia Anomalies</title>
 <link rel="manifest" href="manifest.json?v=4"><link rel="icon" href="favicon.ico?v=4" sizes="any"><link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=4"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <meta name="theme-color" content="#10141A"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -1232,6 +1232,25 @@ body:has(#games.on) #fx{display:none}
 @media(max-width:340px){.rcats{grid-template-columns:1fr}}
 /* touch screens: raise dialogs so the browser toolbar / page-zoom crop never hides their bottom buttons */
 @media (pointer:coarse){#sheet{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
+/* ---------- phone comfort: touch targets, press feedback, no accidental selection ---------- */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (pointer:coarse){
+  button,.b,.chip,#rail button,.seg button,summary,.shx,.rcat,.wtab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  button.b:active,.chip:active,.wtab:active,.rcat:active{transform:translateY(1px)}
+  .search #qx{width:40px;height:40px}
+  .chip{min-height:40px}
+  #group-search,#fq,#fs,.search input{min-height:42px}
+  #findex,#fall,#fsearch,#funanswered,#nt,#ffold{min-height:40px}
+  .glinks .lnk{min-height:40px;padding:6px 8px}
+  #tm{display:inline-block;padding:8px 6px;margin:-8px -6px}
+  .shx{min-width:40px;min-height:30px}
+}
+@media (max-width:760px){
+  #rail button{font-size:11px;min-height:50px}
+  #groups .comm-channel:has(.comm-empty){min-height:0;height:auto}
+  .comm-empty,.comm-shell .cempty{padding:14px}
+  .view{scroll-padding-bottom:84px}
+}
 </style>
 <link rel="stylesheet" href="./groups.css">
 <link rel="stylesheet" href="./profile-scenes/wallpaper.css">
