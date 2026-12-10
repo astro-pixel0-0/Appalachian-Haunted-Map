@@ -79,7 +79,8 @@ main{flex:1;position:relative;min-width:0;min-height:0}
 #hint{position:absolute;z-index:800;left:50%;transform:translateX(-50%);bottom:16px;background:var(--blo);color:#fff;padding:8px 14px;font-size:14px;display:none;border:1px solid var(--lo)}
 /* pixel tiles */
 .tl-px img,.tl-pxc img{image-rendering:pixelated}
-.tl-pxc{filter:url(#posterize) brightness(.72) saturate(.85) contrast(1.08)}
+.tl-pxc{filter:brightness(.72) saturate(.85) contrast(1.08)}
+@media (min-width:761px){#map:not(.map-moving) .tl-pxc{filter:url(#posterize) brightness(.72) saturate(.85) contrast(1.08)}}
 .tl-px{filter:invert(1) grayscale(1) sepia(.45) hue-rotate(55deg) saturate(.7) brightness(.82) contrast(1.15)}
 /* markers */
 .mk{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
@@ -592,6 +593,7 @@ a.prof{color:var(--fro);text-decoration:none;border-bottom:1px dotted var(--ste)
 .medot{width:22px;height:22px;display:flex;align-items:center;justify-content:center}.medot i{width:12px;height:12px;background:#5f86ad;border:2px solid #fff;box-shadow:0 0 0 2px #10141A,0 0 12px #5f86ad;animation:mepulse 1.6s steps(2) infinite}@keyframes mepulse{50%{box-shadow:0 0 0 2px #10141A,0 0 0 7px rgba(95,134,173,.35)}}
 .ulmk{width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:#84977A;color:#10141A;font:13px 'Silkscreen',monospace;border:2px solid #10141A;box-shadow:2px 2px 0 rgba(0,0,0,.5)}.ulmk.old{background:#8798AA;opacity:.75}
 .ulclus{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:#84977A;color:#10141A;font:14px 'Silkscreen',monospace;border:2px solid #10141A;box-shadow:0 0 0 3px rgba(132,151,122,.4)}
+button.report-cluster{padding:0}
 .livemk{width:46px;height:22px;display:flex;align-items:center;justify-content:center;background:#b8343e;border:2px solid #10141A;box-shadow:0 0 0 0 rgba(184,52,62,.6);animation:livep 1.4s infinite}.livemk span{font:11px 'Silkscreen',monospace;color:#fff;letter-spacing:1px}
 @keyframes livep{0%{box-shadow:0 0 0 0 rgba(184,52,62,.7)}70%{box-shadow:0 0 0 12px rgba(184,52,62,0)}100%{box-shadow:0 0 0 0 rgba(184,52,62,0)}}
 #livewin{display:none;position:fixed;right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);z-index:1200;flex-direction:column}#livewin.open{display:flex}
@@ -621,12 +623,29 @@ a.prof{color:var(--fro);text-decoration:none;border-bottom:1px dotted var(--ste)
 #boot .bt-press{margin-top:12px;text-align:center;font:13px 'Silkscreen',monospace;letter-spacing:3px;color:#E4EAF0;opacity:0}#boot .bt-press.on{opacity:1;animation:blink 1s steps(2) infinite}
 @media (max-width:520px){#boot .bt-log{font-size:15px}#boot .bt-logo b{font-size:18px}}
 #banbar{position:fixed;left:0;right:0;top:0;z-index:2000;background:#974048;color:#fff;text-align:center;padding:6px 10px;font-size:14px;box-shadow:0 2px 0 #10141A}
-#gate{position:fixed;inset:0;z-index:1900;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 40%,rgba(35,42,51,.92),rgba(10,13,17,.98)),repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)}
-#gate.off{display:none}#gate .gbox{width:min(440px,100%)}#gate .pad{display:flex;flex-direction:column;gap:10px;padding:18px 20px 20px}
-#gate .glogo{display:flex;justify-content:center;width:100%;height:auto;margin:0 0 4px}
-#gate .glogo img{display:block;width:142px;height:auto;image-rendering:pixelated}
-#gate h2{margin:4px 0 0;font-size:18px}#gate .b{width:100%;margin:0}
-body.gated #app{filter:blur(6px) brightness(.5);pointer-events:none;user-select:none}
+.guest-map-intro{display:flex;align-items:center;gap:12px;padding:8px 10px;margin:6px;flex:none}
+.guest-map-intro[hidden]{display:none}
+.guest-map-logo{width:44px;height:40px;object-fit:contain;image-rendering:pixelated}
+.guest-map-copy{flex:1;min-width:0}
+.guest-map-copy h2{margin:0 0 3px;font:700 19px/1.1 var(--px)}
+.guest-map-copy p,.guest-preview p{margin:0;color:var(--fro);line-height:1.4}
+.guest-actions{display:flex;flex-wrap:wrap;gap:6px}
+.guest-actions .b{width:auto;margin:0;padding:7px 10px;min-height:36px}
+.guest-preview .pad{display:grid;gap:12px}
+.guest-files{display:grid;gap:5px}
+.guest-files details{padding:8px;background:var(--mid);border:1px solid var(--gra2)}
+.guest-files summary{cursor:pointer;font:500 16px/1.3 var(--px)}
+.guest-files summary span{display:block;color:var(--mut);font:13px/1.4 'IBM Plex Sans',sans-serif}
+.guest-files details p{margin:8px 0}
+.guest-access :is(#chips,.marker-tools,.member-report-count,#locBtn,#liveBtn){display:none}
+@media(max-width:760px){
+  .guest-map-intro{flex-wrap:wrap;gap:6px 8px;margin:4px;padding:6px 8px}
+  .guest-map-intro .guest-actions{width:100%}
+  .guest-map-intro .guest-actions .b{flex:1;min-height:38px}
+  .guest-map-copy h2{font-size:17px}
+  .guest-map-copy p{font-size:12px}
+}
+
 #chatpop{position:fixed;right:20px;bottom:20px;width:390px;height:min(620px,calc(100vh - 90px));z-index:1300;display:none;flex-direction:column;background:#151a21;border:2px solid #0a0d11;box-shadow:inset 0 0 0 1px #3a4552,8px 10px 0 rgba(0,0,0,.45),0 0 40px rgba(0,0,0,.4)}
 #chatpop.open{display:flex}#chatpop.min{height:auto;width:300px}#chatpop.min .cpbody,#chatpop.min #cpm{display:none}#chatpop.min .cphead{cursor:pointer}
 .cphead{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;background:linear-gradient(180deg,#3a2a30,#2a1e24);border-bottom:2px solid #0a0d11;box-shadow:inset 0 1px 0 #5a3a44;cursor:move;user-select:none;touch-action:none}
@@ -1323,9 +1342,7 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-
   } else { started = true; setTimeout(step, 120); B.onclick = () => { if (done) close(); }; }
 })();
 </script>
-<div id="banbar" hidden></div><div id="gate"><div class="gbox win"><div class="tbar"><span>ACCESS.EXE</span></div><div class="pad" id="gateBody">
-  <div class="glogo"><img src="mothman-logo.webp" alt="Appalachia Anomalies" width="328" height="300"></div>
-  <p class="meta">Checking your account…</p></div></div></div><div id="app">
+<div id="banbar" hidden></div><div id="app" class="guest-access">
 <header id="top" class="raised">
  <div class="brand" role="img" aria-label="Appalachia Anomalies"><img src="favicon-64.png?v=4" alt=""><div><b>APPALACHIA</b><span>ANOMALIES</span></div></div>
  <div class="search sunken"><svg viewBox="0 0 8 8" width="16" height="16" fill="currentColor" aria-hidden="true" shape-rendering="crispEdges" style="color:#8798AA"><path d="M1 0h4v1h-4zM0 1h1v1h-1zM5 1h1v1h-1zM0 2h1v1h-1zM5 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM1 4h4v1h-4zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1z"/></svg><input id="q" type="text" enterkeyhint="search" placeholder="Search place, report or coordinates…" autocomplete="off" aria-label="Search places, reports or coordinates"><button id="qx" aria-label="Clear">✕</button><div id="qres" class="win"></div></div>
@@ -1349,9 +1366,14 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-
   <div class="mapwin win">
    <div class="tbar"><span id="tico"></span><span class="ttl">MAP.EXE — Appalachia</span>
     <div class="seg" role="group" aria-label="Map style"><button id="stPx" class="on" aria-pressed="true" title="Pixel map in the site palette">Pixel</button><button id="stPc" aria-pressed="false" title="Pixel satellite map with real colors">Pixel color</button><button id="stDt" aria-pressed="false" title="Normal detailed map">Detailed</button></div><div class="seg mtools" role="group" aria-label="Map tools"><button id="areaBtn" aria-pressed="true" title="Show or hide the red border of the Appalachian states">▭ Border</button><button id="locBtn" aria-pressed="false" title="Show my location">Me</button><button id="liveBtn" title="Start a live stream from your location">● Go live</button><button id="admLocBtn" hidden aria-pressed="false" title="Admin: show or hide everyone's shared location">Users</button></div></div>
+   <section class="guest-map-intro sunken" id="guest-map" aria-labelledby="guest-map-title">
+     <img class="guest-map-logo" src="mothman-logo.webp" alt="" width="44" height="40">
+     <div class="guest-map-copy"><h2 id="guest-map-title">Explore Appalachia</h2><p id="guest-map-note">Browse the map, read sample archive files and play HAUNT against bots.</p></div>
+     <div class="guest-actions" id="guest-map-actions"></div>
+   </section>
    <div class="chips" id="chips"></div>
    <div class="mapbox sunken"><div id="map"></div><div class="marker-tools"><button class="b s" type="button" id="markerMode" aria-label="Report markers: All" title="Report markers: All" aria-expanded="false" aria-controls="markerOptions"></button><div id="markerOptions" class="raised" role="group" aria-label="Report markers" hidden></div></div><div id="hint"></div></div>
-   <div class="status sunken"><span><b>●</b> <span id="cnt">0</span> <span id="cntw">reports</span> in view</span><span id="zm">Zoom 7</span></div>
+   <div class="status sunken"><span class="member-report-count"><b>●</b> <span id="cnt">0</span> <span id="cntw">reports</span> in view</span><span id="zm">Zoom 7</span></div>
   </div>
  </section>
  <section class="view" id="groups" data-title="GROUPS.EXE"></section>
@@ -1370,7 +1392,7 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-
 </feComponentTransfer></filter></svg>
 <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
 <script type="module">
-import {atlas, basemap} from "./map.js?v=2";
+import {atlas, basemap} from "./map.js?v=4";
 import {mountWallpaper} from './profile-scenes/picker.js';
 import {artURL, scenes} from './profile-scenes/catalog.js';
 import {motionEnabled, setMotion} from './profile-scenes/renderer.js';
@@ -1690,16 +1712,34 @@ function archiveOnMap(f) {
 async function syncArchive(force = false) {
   if (archivePin && archivePinOwner !== user?.uid) { archivePin.remove(); archivePin = null; }
   const root = $('#archive'), hash = archiveHash();
-  const session = root.classList.contains('on') && user?.emailVerified ? user.uid : '';
+  const active = root.classList.contains('on');
+  const uid = active && user?.emailVerified ? user.uid : '';
+  const session = active ? (uid || (user ? 'verify' : 'guest')) : '';
   if (!force && archiveSession === session) return;
-  archiveSession = session; const version = ++archiveGeneration;
-  archiveStop?.(); archiveStop = null; root.replaceChildren();
-  if (!session) return;
+  archiveSession = session;
+  const version = ++archiveGeneration;
+  archiveStop?.();
+  archiveStop = null;
+  root.replaceChildren();
+  if (!active) return;
+  if (!uid) {
+    const preview = showGuestSection(root, 'ARCHIVE.EXE', 'doc', 'Read reference files below. Join to search the full archive, save favorites and submit your own research.');
+    try {
+      const {referenceFiles} = await import('./archive/catalog.js');
+      if (version !== archiveGeneration || !preview.isConnected) return;
+      preview.insertAdjacentHTML('beforeend', `<div class="guest-files">${referenceFiles.map(file =>
+        `<details${hash?.[1] === file.id ? ' open' : ''}><summary>${esc(file.title)}<span>${esc(file.location)}</span></summary>
+          <p>${esc(file.summary)}</p>
+          ${file.sources.map(source => `<p><a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.label)}</a></p>`).join('')}
+        </details>`).join('')}</div>`);
+    } catch { if (version === archiveGeneration) preview.insertAdjacentHTML('beforeend', '<p>Reference files could not be loaded.</p>'); }
+    return;
+  }
   root.textContent = 'Opening archive…';
   try {
     const {mountArchive} = await import('./archive/archive.js');
     if (version !== archiveGeneration) return;
-    archiveStop = mountArchive(root, {db, uid:session, admin:isAdmin(), esc, toast, sheet, closeSheet, canPost,
+    archiveStop = mountArchive(root, {db, uid, admin:isAdmin(), esc, toast, sheet, closeSheet, canPost,
       visible: f => !hidden.has(f.id) && !blocked.has(f.authorID), onMap:archiveOnMap,
       openDiscussion: t => { showView('forum'); openThread(t); },
       newDiscussion: f => { if (!canPost()) return; showView('forum'); newThreadSheet(f); }
@@ -1845,7 +1885,36 @@ let startMode = 'px'; try { startMode = localStorage.getItem('mapStyle') || 'px'
 setMode(startMode);
 $('#tico').innerHTML = sprite('ghost', 16);
 
-const cluster = atlas.markerClusterGroup({maxClusterRadius: 45}).addTo(map);
+const cluster = atlas.markerClusterGroup({
+  maxClusterRadius: 45,
+  maxVisibleMarkers: 100,
+  openCluster: openReportCluster
+}).addTo(map);
+
+function openReportCluster(markers) {
+  const sorted = [...markers].sort((a, b) => a.title.localeCompare(b.title));
+  const pageSize = 40;
+  sheet(`<h3>${sprite('pin', 18)} ${sorted.length} nearby reports</h3>
+    <div id="map-cluster-list"></div>
+    <button class="b s" type="button" id="map-cluster-more">Show more</button>`);
+  const list = $('#map-cluster-list'), more = $('#map-cluster-more');
+  function addPage() {
+    const start = list.children.length;
+    const page = sorted.slice(start, start + pageSize);
+    list.insertAdjacentHTML('beforeend', page.map((marker, index) =>
+      `<button class="b s" type="button" data-map-report="${start + index}">${esc(marker.title || 'Untitled report')}</button>`).join(''));
+    if (list.children.length >= sorted.length) more.remove();
+    list.children[start]?.focus({preventScroll: true});
+  }
+  more.onclick = addPage;
+  list.onclick = event => {
+    const button = event.target.closest('[data-map-report]');
+    if (!button) return;
+    closeSheet();
+    sorted[Number(button.dataset.mapReport)].activate();
+  };
+  addPage();
+}
 const areaLine = atlas.polygon(APP_POLY, {color: '#ff2a2a', weight: 3, opacity: 0.95, dashArray: '8 6', fill: false, interactive: false});
 let areaOn = true; try { areaOn = localStorage.getItem('areaLine') !== '0'; } catch {}
 const areaSync = () => { if (areaOn) areaLine.addTo(map); else map.removeLayer(areaLine); const b = $('#areaBtn'); if (b) { b.classList.toggle('on', areaOn); b.setAttribute('aria-pressed', areaOn); } };
@@ -1949,34 +2018,63 @@ let selId = null;
 // Reports are cached for the whole visit: each 1° latitude band is downloaded once,
 // later only reports created since the newest one we have are fetched (every 5 min or after posting).
 const BAND = 1, bandsLoaded = new Set(), scache = new Map(), sessionT0 = Date.now();
-let maxCreated = 0, lastDelta = 0;
+let maxCreated = 0, lastDelta = 0, sightingsGeneration = 0;
+function clearMemberSightings() {
+  sightingsGeneration++;
+  bandsLoaded.clear();
+  scache.clear();
+  seen.clear();
+  data = [];
+  maxCreated = lastDelta = 0;
+  selId = null;
+  picking = false;
+  hint('');
+  $('#obs').classList.remove('open');
+  $('#obsBody').replaceChildren();
+  $('#qres').style.display = 'none';
+  $('#qres').replaceChildren();
+  map.activePopup?.remove();
+}
 const putS = d => { const x = {id: d.id, ...d.data()}; scache.set(x.id, x); seen.set(x.id, x);
   const t = x.createdAt?.toMillis ? x.createdAt.toMillis() : 0; if (t > maxCreated) maxCreated = t; };
-async function loadBand(i) {
+async function loadBand(i, generation) {
   bandsLoaded.add(i);
-  try { (await getDocs(query(collection(db, 'sightings'), where('lat', '>=', i * BAND), where('lat', '<', (i + 1) * BAND), limit(1000)))).docs.forEach(putS); }
-  catch (e) { bandsLoaded.delete(i); throw e; }
+  try {
+    const snap = await getDocs(query(collection(db, 'sightings'), where('lat', '>=', i * BAND), where('lat', '<', (i + 1) * BAND), limit(1000)));
+    if (generation === sightingsGeneration) snap.docs.forEach(putS);
+  } catch (error) {
+    if (generation === sightingsGeneration) bandsLoaded.delete(i);
+    throw error;
+  }
 }
-async function syncNew() {
+async function syncNew(generation) {
   lastDelta = Date.now();
   const since = maxCreated || sessionT0 - 300000;
-  (await getDocs(query(collection(db, 'sightings'), where('createdAt', '>', Timestamp.fromMillis(since)), limit(200)))).docs.forEach(putS);
+  const snap = await getDocs(query(collection(db, 'sightings'), where('createdAt', '>', Timestamp.fromMillis(since)), limit(200)));
+  if (generation === sightingsGeneration) snap.docs.forEach(putS);
 }
 const forgetSighting = id => { scache.delete(id); seen.delete(id); };
 async function loadSightings(fresh = false) {
+  if (!user?.emailVerified) return;
+  const generation = sightingsGeneration;
   const bounds = map.getBounds(), lo = Math.floor(bounds.getSouth() / BAND), hi = Math.floor(bounds.getNorth() / BAND), need = [];
   for (let i = lo; i <= hi && need.length < 40; i++) if (!bandsLoaded.has(i)) need.push(i);
   try {
-    if (need.length) { await Promise.all(need.map(loadBand)); if (!lastDelta) lastDelta = Date.now(); }
-    if (fresh || Date.now() - lastDelta > 300000) await syncNew();
-  } catch (e) { console.error(e); }
+    if (need.length) {
+      await Promise.all(need.map(i => loadBand(i, generation)));
+      if (generation !== sightingsGeneration) return;
+      if (!lastDelta) lastDelta = Date.now();
+    }
+    if (fresh || Date.now() - lastDelta > 300000) await syncNew(generation);
+  } catch (error) { if (generation === sightingsGeneration) console.error(error); }
+  if (generation !== sightingsGeneration) return;
   const current = map.getBounds();
   const south = current.getSouth(), north = current.getNorth(), west = current.getWest(), east = current.getEast();
   data = [...scache.values()].filter(x => x.lat > south && x.lat < north && x.lon > west && x.lon < east && okItem(x.authorID, x.id));
   render();
 }
-setInterval(() => { if (gateOpened && !document.hidden) loadSightings(true); }, 300000);
-map.on('moveend', () => { clearTimeout(timer); timer = setTimeout(loadSightings, 500); $('#zm').textContent = 'Zoom ' + map.getZoom(); wxSoon(); });
+setInterval(() => { if (user?.emailVerified && !document.hidden) loadSightings(true); }, 300000);
+map.on('moveend', () => { clearTimeout(timer); if (user?.emailVerified) timer = setTimeout(loadSightings, 500); $('#zm').textContent = 'Zoom ' + map.getZoom(); wxSoon(); });
 const showLL = ll => { $('#clat').textContent = `${Math.abs(ll.lat).toFixed(5)}° ${ll.lat >= 0 ? 'N' : 'S'}`; $('#clon').textContent = `${Math.abs(ll.lng).toFixed(5)}° ${ll.lng >= 0 ? 'E' : 'W'}`; };
 let coordinateFrame, pendingCoordinates;
 function queueCoordinates(point) {
@@ -2026,7 +2124,7 @@ function pickHint() {
       async e => { await geoCheck(); const b = $('#pkMe'); if (b) { b.disabled = false; b.lastChild.textContent = ' Use my location'; } toast(geoErr(e) + ' You can tap the map instead.'); }); };
 }
 map.on('click', e => { if (picking) { picking = false; hint(''); addSheet(e.latlng); } });
-map.on('contextmenu', e => { if (canPost()) addSheet(e.latlng); });
+map.on('contextmenu', e => { if (user?.emailVerified && canPost()) addSheet(e.latlng); });
 
 // ---------- search ----------
 {
@@ -2061,7 +2159,7 @@ map.on('contextmenu', e => { if (canPost()) addSheet(e.latlng); });
   };
   const doSearch = async () => {
     const text = q.value.trim(); if (text.length < 2) { hide(); return; }
-    const my = ++token; res.style.display = 'block';
+    const my = ++token, generation = sightingsGeneration, member = user?.emailVerified; res.style.display = 'block';
     const c = parseCoords(text);
     if (c) {
       last = {s: new Map(), p: [], c};
@@ -2071,11 +2169,12 @@ map.on('contextmenu', e => { if (canPost()) addSheet(e.latlng); });
     }
     res.innerHTML = '<div class="qi meta">Searching…</div>';
     const ql = text.toLowerCase();
-    const found = new Map([...seen.values()].filter(x => (x.title + ' ' + (x.details || '')).toLowerCase().includes(ql)).map(x => [x.id, x]));
-    const variants = [...new Set([text, text[0].toUpperCase() + text.slice(1), ql])];
+    const found = new Map((member ? [...seen.values()] : []).filter(x => (x.title + ' ' + (x.details || '')).toLowerCase().includes(ql)).map(x => [x.id, x]));
+    const variants = member ? [...new Set([text, text[0].toUpperCase() + text.slice(1), ql])] : [];
     const tasks = variants.map(async v => {
       try {
         const snap = await getDocs(query(collection(db, 'sightings'), where('title', '>=', v), where('title', '<=', v + '\uf8ff'), limit(10)));
+        if (generation !== sightingsGeneration) return;
         snap.docs.forEach(d => { const x = {id: d.id, ...d.data()}; if (okItem(x.authorID, x.id)) { found.set(x.id, x); seen.set(x.id, x); } });
       } catch {}
     });
@@ -2083,7 +2182,7 @@ map.on('contextmenu', e => { if (canPost()) addSheet(e.latlng); });
     tasks.push((async () => {
       try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=en&' + (worldOpen ? '' : 'countrycodes=us&viewbox=-92.5,45.5,-71,29.6&bounded=1&') + 'q=' + encodeURIComponent(text)); places = await r.json(); } catch {}
     })());
-    await Promise.all(tasks); if (my !== token) return;
+    await Promise.all(tasks); if (my !== token || generation !== sightingsGeneration) return;
     last = {s: found, p: places, c: null};
     const reps = [...found.values()].slice(0, 8);
     res.innerHTML = (reps.length ? '<div class="qh">Reports</div>' + reps.map(x => `<div class="qi" data-t="s" data-id="${esc(x.id)}">${catIco(x.category, 18)}<span>${esc(x.title)}</span></div>`).join('') : '')
@@ -2290,6 +2389,7 @@ const panel = html => { if (wide()) { $('#obsBody').innerHTML = html; $('#obs').
 const closePanel = () => { const was = $('#obs').classList.contains('open'); $('#obs').classList.remove('open'); closeSheet(); selId = null; render(); if (was) setTimeout(() => map.invalidateSize(), 50); };
 $('#obsx').onclick = closePanel;
 async function showSighting(s) {
+  if (!user?.emailVerified) return;
   const c = CATS[s.category] || CATS.other, mine = user && (user.uid === s.authorID || isAdmin());
   selId = s.id; render(); sfx('select');
   $('#obsT').textContent = 'OBSERVATION';
@@ -2547,37 +2647,94 @@ function verifySheet(sent) {
     if (user.emailVerified) { closeSheet(); profile(); } else $('#m').textContent = 'Not verified yet.'; };
 }
 handleActionLink();
-onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) adminUid = ''; resolveAdmin(u); if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); welcomeCheckedUid = ''; if (previousUid !== u?.uid) {
-  welcomePreference = undefined;
-  if ($('#sheet.open .welcome-guide')) closeSheet();
-} if (u?.emailVerified) loadWelcomePreference(u); if (u) deletionGate(u).then(g => {
-  if (g || auth.currentUser?.uid !== u.uid) return;
-  banCheck();
-  welcomeCheckedUid = u.uid;
-  showWelcomeGuide();
-}); else banCheck(); mapAccessSync(); profile(); watchInvites(); liveAuthChanged(); if (!authReady) { authReady = true; route(); } else if (chatGid) chatWindow(chatGid); gateSync(); if (pendingJoin && user && user.emailVerified) { const c = pendingJoin; pendingJoin = null; joinByCode(c); } });
-const pPanel = (title, body, extra = '', ic = '') => `<section class="panel win${/^ADMIN/.test(title) ? ' adm' : ''}"${extra}><div class="tbar">${ic ? sprite(ic, 14) : ''}<span>${title}</span></div><div class="pad">${body}</div></section>`;
-// ---------- access gate: the site is only for signed-in users with a verified email ----------
-let gateOpened = false;
-function gateSync() {
-  const g = $('#gate'), body = $('#gateBody'); if (!g) return;
-  const head = body.querySelector('.glogo').outerHTML;
-  const ok = !!user && user.emailVerified;
-  syncArchive();
-  g.classList.toggle('off', ok); document.body.classList.toggle('gated', !ok);
-  if (ok) { queueMicrotask(showWelcomeGuide); if (!gateOpened) { gateOpened = true; loadSightings(); setTimeout(() => map.invalidateSize(), 60); } return; }
-  gateOpened = false;
-  if (!authReady && !user) { body.innerHTML = head + '<p class="meta">Checking your account…</p>'; return; }
-  if (!user) {
-    body.innerHTML = head + `<h2>Members only</h2><p>The map of anomalies, forums, groups and chats are open to registered members. Sign in or create a free account to enter.</p>
-      <button class="b" id="gSignIn">Sign in</button><button class="b s" id="gJoin">Create account</button><p class="meta">A verified email is required.</p>${legalLinks()}`;
-    $('#gSignIn').onclick = () => authSheet('', false); $('#gJoin').onclick = () => authSheet('', true); return;
+onAuthStateChanged(auth, account => {
+  const previous = user, changed = previous?.uid !== account?.uid;
+  user = account;
+  if (changed) {
+    adminUid = '';
+    if (previous) {
+      clearMemberSightings();
+      closeSheet();
+      closeChatPop();
+      liveUnwatch();
+      friendLocWatch();
+      if (LIVE) liveEnd(previous.uid);
+      if (!account && locWatch !== null) locStop();
+      if (G.mode === 'online' || G.mode === 'lobby') resetGame();
+      $('#groups').replaceChildren();
+      $('#forum').replaceChildren();
+      threads = [];
+      fTok++;
+    }
+    restoreMarkerSettings(account?.uid);
+    welcomePreference = undefined;
   }
-  body.innerHTML = head + `<h2>Verify your email</h2><p>We sent a link to <b>${esc(user.email)}</b>. Open it, then press the button below.</p><p class="ok" id="gMsg"></p>
-    <button class="b" id="gDone">I’ve verified</button><button class="b s" id="gResend">Send the link again</button><button class="b s" id="gOut">Sign out</button>`;
-  $('#gDone').onclick = async () => { await user.reload(); await user.getIdToken(true); user = auth.currentUser; if (user.emailVerified) { profile(); } else $('#gMsg').textContent = 'Not verified yet — check your inbox and spam folder.'; };
-  $('#gResend').onclick = async () => { try { await sendEmailVerification(user); $('#gMsg').textContent = 'Sent again.'; } catch { $('#gMsg').textContent = 'Please wait a minute before sending again.'; } };
-  $('#gOut').onclick = () => signOut(auth);
+  resolveAdmin(account);
+  if (account) finishHostDeparture();
+  welcomeCheckedUid = '';
+  if (account?.emailVerified) loadWelcomePreference(account);
+  if (account) deletionGate(account).then(blocked => {
+    if (blocked || auth.currentUser?.uid !== account.uid) return;
+    banCheck();
+    welcomeCheckedUid = account.uid;
+    showWelcomeGuide();
+  });
+  else banCheck();
+
+  const first = !authReady;
+  authReady = true;
+  mapAccessSync();
+  profile();
+  watchInvites();
+  liveAuthChanged();
+  if (first) route();
+  else if (chatGid && account?.emailVerified) chatWindow(chatGid);
+  if ($('#games').classList.contains('on')) gamesHome();
+  if (pendingJoin && account?.emailVerified) {
+    const code = pendingJoin;
+    pendingJoin = null;
+    joinByCode(code);
+  }
+});
+
+const pPanel = (title, body, extra = '', ic = '') => `<section class="panel win${/^ADMIN/.test(title) ? ' adm' : ''}"${extra}><div class="tbar">${ic ? sprite(ic, 14) : ''}<span>${title}</span></div><div class="pad">${body}</div></section>`;
+// ---------- public map and member access ----------
+function guestActions() {
+  return user
+    ? '<button class="b" type="button" data-access="verify">Verify email</button>'
+    : '<button class="b s" type="button" data-access="signin">Sign in</button><button class="b" type="button" data-access="join">Create free account</button>';
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-access]');
+  if (!button) return;
+  if (button.dataset.access === 'verify' && user) verifySheet();
+  else authSheet('', button.dataset.access === 'join');
+});
+function showGuestSection(root, title, icon, description) {
+  root.innerHTML = `<div class="pwrap guest-preview">${pPanel(title,
+    `<p>${esc(description)}</p><div class="guest-actions">${guestActions()}</div>`, '', icon)}</div>`;
+  return root.querySelector('.guest-preview .pad');
+}
+let accessScope;
+function syncMemberAccess() {
+  const member = !!user?.emailVerified;
+  const scope = member ? user.uid : user ? 'verify' : 'guest';
+  if (scope === accessScope) return;
+  accessScope = scope;
+  $('#app').classList.toggle('guest-access', !member);
+  $('#guest-map').hidden = member;
+  if (!member) {
+    $('#guest-map-note').textContent = user ? 'Verify your email to view and post community sightings.'
+      : 'Browse the map and archive or play HAUNT against bots. Join to see community sightings and take part.';
+    $('#guest-map-actions').innerHTML = guestActions();
+  }
+  $('#q').placeholder = member ? 'Search place, report or coordinates…' : 'Search places or coordinates…';
+  $('#q').setAttribute('aria-label', member ? 'Search places, reports or coordinates' : 'Search places or coordinates');
+  syncArchive();
+  if ($('#groups').classList.contains('on')) groupList();
+  if ($('#forum').classList.contains('on')) forumList();
+  if ($('#mapv').classList.contains('on')) requestAnimationFrame(() => map.invalidateSize());
+  if (member) { queueMicrotask(showWelcomeGuide); loadSightings(); }
 }
 async function loadDirectory() {
   if (!isAdmin()) return;
@@ -2608,11 +2765,11 @@ async function loadDirectory() {
   } catch { box.textContent = 'Could not load users. Try again.'; open.disabled = false; }
 }
 function profile() {
-  gateSync();
+  syncMemberAccess();
   const el = $('#profile'); pageBg(el, null);
   if (!user) {
     el.innerHTML = `<div class="pwrap">${profileCard(null, 'Guest', {title: 'PROFILE'})}<div class="pgrid">
-      ${pPanel('SIGN IN', '<p>Browsing is open to everyone. A verified email is required to post reports, join groups and add friends.</p><button class="b" id="si">Sign in or create account</button>')}
+      ${pPanel('SIGN IN', '<p>Explore the map as a guest. Create an account and verify your email to see community sightings, join groups and add friends.</p><button class="b" id="si">Sign in or create account</button>')}
       ${pPanel('CONTACT', discordBtn() + '<button class="b s" id="fb-open">' + sprite('mail', 16) + ' Send feedback</button>')}</div>${links()}</div>`;
     $('#si').onclick = () => authSheet(); return;
   }
@@ -3583,6 +3740,10 @@ async function forumList(keepView) {
   const restore = keepView === true ? listView : null; listView = null;
   const tok = ++fTok; fShown = restore?.shown || FPAGE;
   const el = $('#forum');
+  if (!user?.emailVerified) {
+    showGuestSection(el, 'CAMPFIRE TALK', 'chat', 'Discuss strange sightings, plan expeditions and share evidence or local folklore. A verified account opens the forums and lets you start a topic or reply.');
+    return;
+  }
   const folded = foldPref();
   el.innerHTML = `<div class="forum-shell">${masthead}${boardIndex(FTAGS, fState.tag, folded)}
       <section class="forum-window bbs-topics" aria-labelledby="fboard"><div class="forum-strip">${forumGlyph('chat')}<h3 id="fboard" tabindex="-1">${fState.tag ? esc(ftag(fState.tag)[1]) : 'All threads'}</h3><span id="fcount" role="status"></span></div>
@@ -4099,7 +4260,7 @@ async function liveHost(title, ll, stream, facing, aud = 'friends', exact = null
   };
   sfx('success'); liveWatch();
 }
-async function liveEnd() {
+async function liveEnd(viewerUid = user?.uid) {
   if (!LIVE) { liveCloseUI(); return; }
   const L0 = LIVE; LIVE = null;
   L0.unsubs.forEach(u => u()); clearInterval(L0.hbT);
@@ -4109,7 +4270,7 @@ async function liveEnd() {
     try { await updateDoc(doc(db, 'streams', L0.sid), {live: false, endedAt: serverTimestamp()}); } catch {}
     updateDoc(doc(db, 'exact', L0.sid), {ended: true, endedAt: serverTimestamp(), ...(L0.path?.length ? {path: L0.path} : {})}).catch(() => {});
   } else {
-    L0.pc?.close(); try { await deleteDoc(doc(db, `streams/${L0.sid}/peers`, user.uid)); } catch {}
+    L0.pc?.close(); if (viewerUid) await deleteDoc(doc(db, `streams/${L0.sid}/peers`, viewerUid)).catch(() => {});
   }
   liveCloseUI();
 }
@@ -4155,7 +4316,7 @@ async function liveOpen(sid) {
 $('#locBtn').onclick = locToggle; $('#liveBtn').onclick = goLiveSheet;
 $('#admLocBtn').onclick = () => { try { localStorage.setItem('admLoc', admLocOn() ? '0' : '1'); } catch {} admLocSync(); };
 let locRestored = false;
-function liveAuthChanged() { (async () => { if (user && user.emailVerified) { try { const p = await getProfile(user.uid, true); myVis = ['all', 'friends', 'nobody'].includes(p?.vis) ? p.vis : 'all'; } catch {} } await Promise.all([syncBlocks(), syncFriends()]); liveRender(); heartbeat(); friendLocWatch(); if (locWatch !== null && locLast) friendLocSave(locLast.ll); })(); admLocSync(); if (user && user.emailVerified) liveWatch(); else liveUnwatch(); if (!locRestored) { locRestored = true; locRestore(); } }
+function liveAuthChanged() { (async () => { if (user && user.emailVerified) { try { const p = await getProfile(user.uid, true); myVis = ['all', 'friends', 'nobody'].includes(p?.vis) ? p.vis : 'all'; } catch {} } await Promise.all([syncBlocks(), syncFriends()]); liveRender(); heartbeat(); friendLocWatch(); if (locWatch !== null && locLast) friendLocSave(locLast.ll); })(); admLocSync(); if (user && user.emailVerified) liveWatch(); else liveUnwatch(); if (!locRestored && user?.emailVerified) { locRestored = true; locRestore(); } }
 
 // ---------- HAUNT card game: rules engine (pure, JSON state) ----------
 const HC = {r: ['Blood', '#b84a55'], g: ['Moss', '#7f9a6e'], b: ['Steel', '#5f86ad'], y: ['Bone', '#cdb36a']};
@@ -5379,6 +5540,10 @@ async function groupList() {
   const el = $('#groups');
   closeChatPop();
   selectedGroup = null; groupSelection++;
+  if (!user?.emailVerified) {
+    showGuestSection(el, 'GROUPS.EXE', 'people', 'Meet other researchers, organise field trips and share photos, files and voice messages in group chats. Create or join groups with a verified account.');
+    return;
+  }
   el.innerHTML = `<div class="comm-shell">
     <header class="comm-title">${sprite('antenna',24)}<h2>GROUPS.EXE <span>/ Communications terminal</span></h2><span class="comm-network"></span></header>
     <div class="comm-columns"><nav class="comm-dir" aria-label="Group directory">
@@ -5905,6 +6070,6 @@ function terms(lock = true) {
    <button class="b" id="ok">${lock ? 'I Agree' : 'Close'}</button>`, lock);
   $('#ok').onclick = () => { localStorage.setItem('terms', '1'); closeSheet(); };
 }
-if (!localStorage.getItem('terms')) terms();
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script></body></html>

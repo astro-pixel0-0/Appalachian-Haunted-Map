@@ -1,5 +1,6 @@
 ﻿const project = point => ol.proj.fromLonLat(Array.isArray(point) ? [point[1],point[0]] : [point.lng,point.lat]);
 const geographic = xy => { const [lng,lat] = ol.proj.toLonLat(xy); return {lat,lng}; };
+const MAX_MAP_ZOOM = 10;
 export const atlas = {
   latLng: point => geographic(project(point)),
   latLngBounds(points) {
@@ -9,10 +10,12 @@ export const atlas = {
   divIcon: options => options,
   map(id, options) {
     const target = document.getElementById(id);
-    const view = new ol.View({center:project([37.5,-80.5]),zoom:7,minZoom:options.minZoom,maxZoom:19,constrainResolution:true});
-    const native = new ol.Map({target,view,pixelRatio:Math.min(window.devicePixelRatio || 1, 2),controls:ol.control.defaults.defaults({rotate:false,attributionOptions:{collapsible:false}})});
+    const view = new ol.View({center:project([37.5,-80.5]),zoom:7,minZoom:options.minZoom,maxZoom:MAX_MAP_ZOOM,constrainResolution:true});
+    const native = new ol.Map({target,view,pixelRatio:1,controls:ol.control.defaults.defaults({rotate:false,attributionOptions:{collapsible:false}})});
     let bounds = options.maxBounds;
+    native.on('movestart', () => target.classList.add('map-moving'));
     native.on('moveend', () => {
+      target.classList.remove('map-moving');
       if (!bounds) return;
       const center = view.getCenter(), e = bounds.extent;
       if (!ol.extent.containsCoordinate(e,center)) view.setCenter([Math.min(e[2],Math.max(e[0],center[0])),Math.min(e[3],Math.max(e[1],center[1]))]);
@@ -20,11 +23,11 @@ export const atlas = {
     const events = new EventTarget();
     return {native,view,target,events,
       setMaxBounds(b){bounds=b;}, setMinZoom(z){view.setMinZoom(z);},
-      setView(p,z){view.setCenter(project(p)); view.setZoom(z); return this;},
+      setView(p,z){view.setCenter(project(p)); view.setZoom(Math.min(z, MAX_MAP_ZOOM)); return this;},
       getZoom:()=>view.getZoom(),getCenter:()=>geographic(view.getCenter()),
       distance:(a,b)=>ol.sphere.getDistance(ol.proj.toLonLat(project(a)),ol.proj.toLonLat(project(b))),
       getBounds(){const e=ol.proj.transformExtent(view.calculateExtent(native.getSize()),'EPSG:3857','EPSG:4326');return {getWest:()=>e[0],getSouth:()=>e[1],getEast:()=>e[2],getNorth:()=>e[3]};},
-      fitBounds:b=>view.fit(b.extent,{maxZoom:17}), invalidateSize:()=>native.updateSize(),
+      fitBounds:b=>view.fit(b.extent,{maxZoom:MAX_MAP_ZOOM}), invalidateSize:()=>native.updateSize(),
       removeLayer:layer=>layer.remove(), on(type,fn){
         if(type==='popupopen') events.addEventListener(type,e=>fn(e.detail));
         else if(type==='contextmenu') target.addEventListener(type,e=>{e.preventDefault();fn({latlng:geographic(native.getEventCoordinate(e))});});
@@ -36,7 +39,7 @@ export const atlas = {
     const el=document.createElement('div'); el.innerHTML=options.icon?.html||''; el.title=options.title||'';
     const overlay=new ol.Overlay({element:el,position:project(point),positioning:'center-center',stopEvent:true});
     let owner,popup,content;
-    const marker={point,getCoordinate:()=>overlay.getPosition(),addTo(group){if(group.addMarker){group.addMarker(this);return this;} owner=group;group.native.addOverlay(overlay);overlay.getElement().parentNode.style.zIndex=options.zIndexOffset||1;return this;},
+    const marker={point,title:el.title,activate:()=>el.click(),getCoordinate:()=>overlay.getPosition(),addTo(group){if(group.addMarker){group.addMarker(this);return this;} owner=group;group.native.addOverlay(overlay);overlay.getElement().parentNode.style.zIndex=options.zIndexOffset||1;return this;},
       remove(){popup?.remove();owner?.native.removeOverlay(overlay);owner=null;},
       setLatLng(p){this.point=p;overlay.setPosition(project(p));return this;},
       on(type,fn){el.addEventListener(type,fn);return this;},
@@ -81,15 +84,31 @@ function groupLayer(opts) {
       return;
     }
 
+    const atMaxZoom = owner.getZoom() >= owner.view.getMaxZoom();
+    const showList = atMaxZoom && !!opts.openCluster;
+    const candidates = [...items].filter(marker => ol.extent.containsCoordinate(extent, marker.getCoordinate()));
+    const limit = opts.maxVisibleMarkers ?? Infinity;
     const cells = new Map(), visible = new Set();
-    const individual = owner.getZoom() >= 19;
-    for (const marker of items) {
-      const coordinate = marker.getCoordinate();
-      if (!ol.extent.containsCoordinate(extent, coordinate)) continue;
-      if (individual) { visible.add(marker); continue; }
-      const xy = owner.native.getPixelFromCoordinate(coordinate);
-      if (!xy) continue;
-      const key = xy.map(n => Math.floor(n / radius)).join(',');
+
+    let keyFor;
+    if (candidates.length > limit) {
+      // Partition the viewport into at most the allowed number of marker cells.
+      const width = ol.extent.getWidth(extent), height = ol.extent.getHeight(extent);
+      const columns = Math.max(1, Math.min(limit, Math.floor(Math.sqrt(limit * width / height))));
+      const rows = Math.floor(limit / columns);
+      keyFor = ([x, y]) => {
+        const col = Math.min(columns - 1, Math.floor((x - extent[0]) * columns / width));
+        const row = Math.min(rows - 1, Math.floor((y - extent[1]) * rows / height));
+        return col + ',' + row;
+      };
+    } else if (!atMaxZoom || showList) {
+      keyFor = coordinate => owner.native.getPixelFromCoordinate(coordinate)?.map(n => Math.floor(n / radius)).join(',');
+    }
+
+    for (const marker of candidates) {
+      if (!keyFor) { visible.add(marker); continue; }
+      const key = keyFor(marker.getCoordinate());
+      if (key === undefined) continue;
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(marker);
     }
@@ -98,9 +117,14 @@ function groupLayer(opts) {
     for (const members of cells.values()) {
       if (members.length === 1) { visible.add(members[0]); continue; }
       const point = members[0].point;
-      const icon = opts.iconCreateFunction?.({getChildCount: () => members.length})
-        || {html: '<div class="ulclus">' + members.length + '</div>'};
-      badges.add(atlas.marker(point, {icon}).on('click', () => owner.setView(point, owner.getZoom() + 2)).addTo(owner));
+      const count = members.length;
+      const icon = showList
+        ? {html: `<button type="button" class="ulclus report-cluster" aria-label="Show ${count} reports">${count}</button>`}
+        : opts.iconCreateFunction?.({getChildCount: () => count}) || {html: '<div class="ulclus">' + count + '</div>'};
+      const open = showList
+        ? () => opts.openCluster(members)
+        : () => owner.setView(point, owner.getZoom() + 2);
+      badges.add(atlas.marker(point, {icon}).on('click', open).addTo(owner));
     }
     for (const marker of shown) if (!visible.has(marker)) { marker.remove(); shown.delete(marker); }
     for (const marker of visible) if (!shown.has(marker)) { marker.addTo(owner); shown.add(marker); }
