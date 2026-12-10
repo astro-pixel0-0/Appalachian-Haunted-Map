@@ -79,3 +79,19 @@
 @media(max-height:550px){.arc-mast{display:none}}
 
 .arc-filter{display:inline-flex;align-items:center;gap:4px;min-width:0}.arc-filter select{min-width:0}
+
+/* ---- phone polish: more room for records, bigger touch targets, sticky dossier actions ---- */
+@media(max-width:760px){
+  .arc-mast{padding:5px 8px;gap:8px}.arc-mast p{display:none}.arc-emblem{width:30px;height:30px}.arc-emblem i{--s:24px!important}.arc-mast h1{font-size:18px;line-height:1.15}
+  #archive[data-pane=dossier] .arc-tools{display:none}
+  .arc-menu summary{display:inline-block;line-height:32px;padding:4px 11px}.arc-tree summary{min-height:40px;display:flex;align-items:center}
+  .arc-menu details>div button{min-height:44px}
+  .arc-tools input,.arc-tools select,.arc-find input{font-size:16px;min-height:42px}.arc-tools select{min-width:0}.arc-tools>button{min-height:42px}
+  .arc-mobile button{min-height:44px;font-size:16px}
+  .arc-mobile button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #84977A}
+  .arc-index tbody tr{min-height:56px}
+  .arc-pages button{min-height:40px}
+  .arc-actions{position:sticky;bottom:0;z-index:2;margin:16px -12px 0;padding:8px 12px;background:#20262c;border-top:1px solid #3a4552}
+  .arc-actions button{min-height:42px}
+  .arc-file-body{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+}

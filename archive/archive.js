@@ -206,6 +206,14 @@ export function mountArchive(root,ctx,initialId='') {
     }catch{if(active)ctx.toast('Could not complete the archive action. Check your connection and permissions.');}
   },{signal:own.signal});
   el('.arc-dossier h2').tabIndex=-1;
+  // phones: swipe sideways to move between Directory / Records / Dossier
+  {const order=['directory','records','dossier'];let sx=0,sy=0,t0=0,track=false;
+    const work=el('.arc-work');
+    work.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;t0=Date.now();
+      track=e.touches.length===1&&matchMedia('(max-width:760px)').matches&&!e.target.closest('input,select,textarea,.arc-source-row');},{passive:true,signal:own.signal});
+    work.addEventListener('touchend',e=>{if(!track)return;track=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+      if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.5||Date.now()-t0>700)return;
+      const i=order.indexOf(root.dataset.pane),n=i+(dx<0?1:-1);if(i>=0&&n>=0&&n<order.length)pane(order[n]);},{passive:true,signal:own.signal});}
   el('input[type=search]').oninput=e=>{term=e.target.value;page=1;requested='';pane('records');draw();};
   el('.arc-tools select').onchange=e=>{grade=e.target.value;page=1;requested='';pane('records');draw();};
   draw();watch('catalog');watch('favorites');
