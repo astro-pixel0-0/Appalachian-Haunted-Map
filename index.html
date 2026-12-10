@@ -974,63 +974,98 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
 .welcome-heading h2:focus {
   outline: none;
 }
-.welcome-overview {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 8px 18px;
-  margin: 0;
-  padding: 12px 0;
-  list-style: none;
-}
-.welcome-overview summary {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) 12px;
-  align-items: start;
-  gap: 8px;
-  padding: 6px 2px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--fro);
+.welcome-sub {
+  margin: 8px 0 0;
+  color: var(--mut);
   font-size: 13px;
   line-height: 1.4;
 }
-.welcome-overview summary::-webkit-details-marker {
-  display: none;
+.welcome-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 0 10px;
 }
-.welcome-overview summary::after {
-  content: '+';
-  color: #a7b3a0;
-  text-align: center;
-  font: 700 14px/1.2 var(--px);
+.wtab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-height: 88px;
+  padding: 9px 10px;
+  text-align: left;
+  color: var(--fro);
+  background: var(--gra);
+  border: 1px solid var(--lo);
+  border-top: 3px solid var(--lo);
+  box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo), inset 2px 2px 0 #3a4552, inset -2px -2px 0 #171c23;
 }
-.welcome-overview details[open] summary::after {
-  content: '−';
+.wtab b {
+  font: 500 14px/1.1 var(--px);
+  letter-spacing: .08em;
+  color: var(--ink);
 }
-.welcome-overview details[open] summary,
-.welcome-overview summary:hover {
+.wtab small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--mut);
+}
+.wtab:hover {
   background: var(--gra2);
 }
-.welcome-overview summary .spr {
-  margin-top: 3px;
+.wtab[aria-selected="true"] {
+  background: var(--mid);
+  border-top-color: var(--sag);
+  box-shadow: inset 1px 1px 0 var(--lo), inset -1px -1px 0 #3a4552;
 }
-.welcome-overview summary b {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--ink);
-  font: 500 15px/1.15 var(--px);
+.wtab[aria-selected="true"] b {
+  color: var(--sag);
+}
+.wtab:focus-visible {
+  outline: 2px solid var(--fro);
+  outline-offset: 1px;
+}
+.welcome-panel {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: var(--mid);
+  border: 1px solid #3a4552;
+  box-shadow: inset 1px 1px 0 var(--lo), inset -1px -1px 0 #3a4552;
+  animation: uiFade .16s ease-out;
+}
+.welcome-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--sag);
+  font: 500 16px/1.2 var(--px);
+  letter-spacing: .1em;
 }
 .welcome-feature-list {
-  margin: 4px 0 0 7px;
-  padding: 4px 0 3px 12px;
-  border-left: 1px solid var(--sag);
+  margin: 0;
+  padding: 0;
   color: var(--fro);
   font-size: 13px;
   line-height: 1.45;
   list-style: none;
 }
+.welcome-feature-list li {
+  position: relative;
+  padding-left: 16px;
+}
+.welcome-feature-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: .55em;
+  width: 6px;
+  height: 6px;
+  background: var(--sag);
+  box-shadow: 1px 1px 0 var(--lo);
+}
 .welcome-feature-list li + li {
-  margin-top: 6px;
+  margin-top: 7px;
 }
 .welcome-guide footer {
   display: flex;
@@ -1073,10 +1108,20 @@ html,body,*{scrollbar-color:#46525f #151a21;scrollbar-width:thin}
   min-width: 100px;
   margin: 0;
 }
-@media (max-width: 420px) {
-  .welcome-overview {
-    grid-template-columns: 1fr;
-    gap: 10px;
+@media (max-width: 520px) {
+  .welcome-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .wtab {
+    min-height: 0;
+    padding: 7px 8px;
+  }
+  .wtab small {
+    font-size: 11px;
+  }
+  .welcome-panel {
+    padding: 10px 12px;
   }
 }
 #sheetBody>h2,#sheetBody>h3{font-family:var(--px);font-weight:500;font-size:20px;letter-spacing:.5px;line-height:1.2;margin:2px 0 10px;display:flex;align-items:center;gap:8px}
@@ -2323,12 +2368,14 @@ function termsDoc() { infoModal(sprite('doc', 16) + ' TERMS OF USE', `<p class="
 const shownWelcome = new Set();
 let welcomeCheckedUid = '', welcomePreference;
 const welcomePreferenceRef = uid => doc(db, 'users', uid, 'preferences', 'welcome');
-async function showWelcomeGuide() {
-  const account = auth.currentUser;
-  const canShow = () => auth.currentUser === account && account?.emailVerified
-    && account.uid === welcomeCheckedUid && !shownWelcome.has(account.uid)
-    && !$('#sheet').classList.contains('open');
-  if (!canShow()) return;
+// the guide waits for the boot splash to finish (or fade) and for the page to be fully loaded
+const siteReady = () => new Promise(resolve => {
+  const ready = () => document.readyState === 'complete' && (() => { const b = document.getElementById('boot'); return !b || b.classList.contains('out'); })();
+  if (ready()) return resolve();
+  const t = setInterval(() => { if (ready()) { clearInterval(t); resolve(); } }, 60);
+});
+// started as soon as the account is known, so the answer is already in hand when the page is ready
+function loadWelcomePreference(account) {
   if (welcomePreference?.uid !== account.uid) {
     welcomePreference = {
       uid: account.uid,
@@ -2336,7 +2383,17 @@ async function showWelcomeGuide() {
       read: getDocFromServer(welcomePreferenceRef(account.uid)).then(snapshot => snapshot.exists()).catch(() => true)
     };
   }
-  if (await welcomePreference.read || !canShow()) return;
+  return welcomePreference.read;
+}
+async function showWelcomeGuide() {
+  const account = auth.currentUser;
+  const canShow = () => auth.currentUser === account && account?.emailVerified
+    && account.uid === welcomeCheckedUid && !shownWelcome.has(account.uid)
+    && !$('#sheet').classList.contains('open');
+  if (!canShow()) return;
+  if (await loadWelcomePreference(account)) return;
+  await siteReady();
+  if (!canShow()) return;
   shownWelcome.add(account.uid);
   const sections = [
     ['pin', 'MAP', 'Explore sightings and mark your own.', [
@@ -2379,19 +2436,35 @@ async function showWelcomeGuide() {
     ]]
   ];
   sheet(`<section class="welcome-guide" aria-labelledby="welcome-title">
-    <header class="welcome-heading"><small>WELCOME TO</small><h2 id="welcome-title" tabindex="-1">Appalachia Anomalies</h2></header>
-    <ul class="welcome-overview">${sections.map(([icon, title, description, features]) => `<li>
-      <details name="welcome-features">
-        <summary>${sprite(icon, 12)}<span><b>${title}</b>${description}</span></summary>
-        <ul class="welcome-feature-list">${features.map(feature => `<li>${esc(feature)}</li>`).join('')}</ul>
-      </details>
-    </li>`).join('')}</ul>
+    <header class="welcome-heading"><small>WELCOME TO</small><h2 id="welcome-title" tabindex="-1">Appalachia Anomalies</h2>
+      <p class="welcome-sub">Your field kit for the hollow. Pick a section to see what it can do.</p></header>
+    <div class="welcome-tabs" role="tablist" aria-label="Site sections">${sections.map(([icon, title, description], i) => `<button type="button" class="wtab" role="tab" id="wtab${i}" aria-controls="welcome-panel" aria-selected="false" tabindex="-1">${sprite(icon, 20)}<b>${title}</b><small>${description}</small></button>`).join('')}</div>
+    <div class="welcome-panel" id="welcome-panel" role="tabpanel" tabindex="0"></div>
     <footer><div class="welcome-actions">
       <label class="welcome-optout"><input id="welcome-optout" type="checkbox" aria-describedby="welcome-optout-status"> Don’t show again</label>
       <button class="b" type="button" id="welcome-done">Got it</button>
       <p id="welcome-optout-status" role="status"></p>
     </div></footer>
   </section>`);
+  const tabs = [...document.querySelectorAll('.wtab')], panel = $('#welcome-panel');
+  const pick = (i, focus, fromUser) => {
+    tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
+    const [icon, title,, features] = sections[i];
+    panel.setAttribute('aria-labelledby', 'wtab' + i);
+    panel.innerHTML = `<h3>${sprite(icon, 16)}<span>${title}</span></h3><ul class="welcome-feature-list">${features.map(feature => `<li>${esc(feature)}</li>`).join('')}</ul>`;
+    panel.style.animation = 'none'; void panel.offsetWidth; panel.style.animation = '';
+    if (focus) tabs[i].focus();
+    else if (fromUser) panel.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  };
+  tabs.forEach((t, i) => {
+    t.onclick = () => pick(i, false, true);
+    t.onkeydown = e => {
+      const to = {ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1}[e.key];
+      if (to === undefined) return;
+      e.preventDefault(); pick((to + tabs.length) % tabs.length, true);
+    };
+  });
+  pick(0);
   const optout = $('#welcome-optout'), status = $('#welcome-optout-status');
   optout.onchange = async () => {
     if (!optout.checked || auth.currentUser !== account) return;
@@ -2452,7 +2525,7 @@ handleActionLink();
 onAuthStateChanged(auth, u => { const previousUid = user?.uid; user = u; if (previousUid !== u?.uid) restoreMarkerSettings(u?.uid); if (previousUid !== u?.uid && $('#groups').classList.contains('on')) groupList(); if (u) finishHostDeparture(); welcomeCheckedUid = ''; if (previousUid !== u?.uid) {
   welcomePreference = undefined;
   if ($('#sheet.open .welcome-guide')) closeSheet();
-} if (u) deletionGate(u).then(g => {
+} if (u?.emailVerified) loadWelcomePreference(u); if (u) deletionGate(u).then(g => {
   if (g || auth.currentUser?.uid !== u.uid) return;
   banCheck();
   welcomeCheckedUid = u.uid;
