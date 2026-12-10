@@ -2618,7 +2618,7 @@ function profile() {
     $('#y').onclick = async () => { try { await scheduleDeletion(); sheet(`<h3>Account scheduled for deletion</h3><p>It will be deleted in 48 hours. Sign in before then to restore it.</p><button class="b" id="cx">OK</button>`); $('#cx').onclick = closeSheet; }
       catch (e) { toast('Could not delete the account. Try again.'); } }; };
 }
-const BUILD = '2026-11-17 · build 19';
+const BUILD = '2026-12-10 · build 20';
 // iPhone Safari scrolls the whole page when the keyboard opens and often leaves it shifted afterwards: snap it back
 (() => { const back = () => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { if (scrollX || scrollY) scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; } };
   document.addEventListener('focusout', () => setTimeout(back, 80));
@@ -2626,7 +2626,7 @@ const BUILD = '2026-11-17 · build 19';
   if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(back, 80));
   addEventListener('scroll', () => { if (!document.activeElement || !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) back(); }, {passive: true}); })();
 console.log('Appalachia Anomalies', BUILD);
-const links = () => legalLinks() + `<p class="meta" style="margin-top:24px">Version ${BUILD}. Map: USGS The National Map, © OpenStreetMap contributors. Interface sounds by Atelier Magicae. Card sounds by JDSherbert (jdsherbert.itch.io). Typing sound: original. Community reports are unverified. <a href="#" id="tm" onclick="return false">Rules</a></p>`;
+const links = () => legalLinks() + `<p class="meta" style="margin-top:24px">Version ${BUILD}. Map: OpenTopoMap (OpenStreetMap, SRTM), Esri World Imagery, © OpenStreetMap contributors. Weather: Open-Meteo.com. Interface sounds by Atelier Magicae. Card sounds by JDSherbert (jdsherbert.itch.io). Typing sound: original. Community reports are unverified. <a href="#" id="tm" onclick="return false">Rules</a></p>`;
 document.addEventListener('click', e => { if (e.target.id === 'tm') terms(false); });
 
 
