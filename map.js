@@ -186,10 +186,10 @@ export function basemap(map,mode,name){
   const pixel=mode!=='dt';
   map.base=new ol.layer.Tile({className:mode==='px'?'tl-px':mode==='pxc'?'tl-pxc':'map-detail',zIndex:-1,source:new ol.source.XYZ({url,attributions,maxZoom,tileSize:pixel?512:256,interpolate:!pixel,transition:0})});
   map.native.addLayer(map.base);
-  // Satellite photos carry no names: lay Esri's reference tiles (roads, towns, borders) on top, kept crisp and unfiltered even in pixel mode
+  // Satellite photos carry no names: lay Esri's reference tiles (towns, borders; no roads) on top, kept crisp and unfiltered even in pixel mode
   if(name==='Satellite'){
     const ref=(path,z,className)=>new ol.layer.Tile({className,zIndex:z,source:new ol.source.XYZ({url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/'+path+'/MapServer/tile/{z}/{y}/{x}',maxZoom:19,tileSize:256,transition:0,attributions:'Labels © Esri'})});
-    map.refs=[ref('World_Transportation',-.6,'map-roads'),ref('World_Boundaries_and_Places',-.5,'map-places')];
+    map.refs=[ref('World_Boundaries_and_Places',-.5,'map-places')];
     map.refs.forEach(l=>map.native.addLayer(l));
   }
 }
