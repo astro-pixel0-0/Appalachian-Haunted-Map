@@ -134,7 +134,19 @@ h2,h3{margin:6px 0}h2{font-family:var(--px);font-weight:500;letter-spacing:1px;f
 .item{background:var(--gra);padding:12px;margin:8px 0;cursor:default}.item[data-id]{cursor:pointer}.item[data-id]:hover{background:var(--gra2)}
 .err{color:var(--red);font-size:14px}.ok{color:var(--sag);font-size:14px}
 .tabs{display:flex;gap:6px}.tabs button{flex:1}
-.gor{text-align:center;margin:8px 0 4px}.gbtn{display:flex;align-items:center;justify-content:center;gap:8px}.gnote2{font-size:12px;line-height:1.35;margin:6px 0 8px}
+/* Google sign-in: a light Win9x button so the Google mark keeps its own colours */
+#sheetBody button.b.gbtn{display:flex;align-items:center;justify-content:center;gap:11px;min-height:48px;margin:12px 0 4px;padding:8px 14px;background:#eef1f4;color:#1b2027;font-family:var(--px);font-size:15px;font-weight:600;letter-spacing:.6px;border:1px solid var(--lo);box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #6f7a88,inset 2px 2px 0 #dde3e9,inset -2px -2px 0 #a9b3bf}
+#sheetBody button.b.gbtn:hover{filter:none;background:#fff}
+#sheetBody button.b.gbtn:active{filter:none;background:#e2e7ec;padding:9px 13px 7px 15px;box-shadow:inset 1px 1px 0 #6f7a88,inset -1px -1px 0 #fff,inset 2px 2px 0 #a9b3bf}
+#sheetBody button.b.gbtn:focus-visible{outline:1px dotted #1b2027;outline-offset:-5px}
+#sheetBody button.b.gbtn:disabled{opacity:.7}
+.gg-mark{display:grid;place-items:center;width:28px;height:28px;flex:none;background:#fff;border:1px solid #8b96a4;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #c3cbd4}
+.gg-text{line-height:1.1;text-align:left}
+.gnote2{font-size:12px;line-height:1.4;margin:4px 0 2px;color:var(--mut)}
+#ge:empty{display:none}
+.gor{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-family:var(--px);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)}
+.gor::before,.gor::after{content:'';flex:1;border-top:1px dashed #3a4552}
+@media (max-width:760px){#sheetBody button.b.gbtn{min-height:52px;font-size:16px}}
 .discord{display:flex;gap:12px;align-items:center;background:#5865F2;color:#fff;text-decoration:none;padding:12px 14px;margin:10px 0;border:1px solid var(--lo);box-shadow:inset 1px 1px 0 #8b95f7,inset -1px -1px 0 #2e3794}.discord svg{width:34px;height:34px;flex:none;fill:#fff}.discord span{font-size:14px;line-height:1.3}
 #ml{max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .msg{background:var(--mid);padding:8px 10px;max-width:85%;align-self:flex-start;white-space:pre-wrap;word-break:break-word;border:1px solid #3a4552}
@@ -2616,27 +2628,32 @@ async function showWelcomeGuide() {
 }
 
 // ---------- auth ----------
+const GOOGLE_G = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
 function authSheet(msg = '', signup0 = true) {
   let signup = signup0;
   const draw = () => { sheet(`<div class="tabs"><button class="b ${signup ? '' : 's'}" id="t1">Create account</button><button class="b ${signup ? 's' : ''}" id="t2">Sign in</button></div>
+   ${msg ? `<p class="ok">${esc(msg)}</p>` : ''}
+   <button class="b gbtn" id="gg" type="button"><span class="gg-mark">${GOOGLE_G}</span><span class="gg-text">${signup ? 'Sign up with Google' : 'Sign in with Google'}</span></button>
+   <p class="err" id="ge" role="alert"></p>
+   <p class="meta gnote2">With Google you confirm you are 13 or older and agree to the <a href="#" class="rlink" data-doc="rules">rules</a>, <a href="#" class="rlink" data-doc="terms">Terms of Use</a> and <a href="#" class="rlink" data-doc="privacy">Privacy Policy</a>.</p>
+   <p class="gor"><span>or with email</span></p>
    ${signup ? '<input id="n" maxlength="30" placeholder="Display name">' : ''}
    <input id="em" type="email" autocomplete="email" placeholder="Email"><input id="pw" type="password" autocomplete="${signup ? 'new' : 'current'}-password" placeholder="Password (min 6)">
    ${signup ? '<label class="ck"><input type="checkbox" id="age13"><span>I am 13 or older and I agree to the <a href="#" class="rlink" data-doc="rules">rules</a>, <a href="#" class="rlink" data-doc="terms">Terms of Use</a> and <a href="#" class="rlink" data-doc="privacy">Privacy Policy</a></span></label>' : ''}
-   <p class="err" id="e"></p><p class="ok">${esc(msg)}</p><button class="b" id="go">${signup ? 'Create account' : 'Sign in'}</button>
-   <p class="meta gor">or</p><button class="b s gbtn" id="gg" type="button"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Continue with Google</button>
-   <p class="meta gnote2">By continuing with Google you confirm you are 13 or older and agree to the <a href="#" class="rlink" data-doc="rules">rules</a>, <a href="#" class="rlink" data-doc="terms">Terms of Use</a> and <a href="#" class="rlink" data-doc="privacy">Privacy Policy</a>.</p>
+   <p class="err" id="e"></p><button class="b" id="go">${signup ? 'Create account' : 'Sign in'}</button>
    ${signup ? '' : '<button class="b s" id="fp">Forgot password?</button>'}<button class="b s" id="cx">Close</button>`);
    $('#gg').onclick = async () => {
-     const btn = $('#gg'); btn.disabled = true; $('#e').textContent = '';
+     const btn = $('#gg'), label = btn.querySelector('.gg-text'), text = label.textContent;
+     btn.disabled = true; label.textContent = 'Opening Google…'; $('#ge').textContent = '';
      try {
        const r = await signInWithPopup(auth, new GoogleAuthProvider());
        const n = r.user.displayName || '';
        if (n.length > 30 || !n.trim()) await updateProfile(r.user, {displayName: n.trim().slice(0, 30) || 'User'}).catch(() => {});
        closeSheet();
      } catch (e) {
-       btn.disabled = false;
+       btn.disabled = false; label.textContent = text;
        if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
-       $('#e').textContent = ({'auth/popup-blocked': 'The pop-up was blocked. Allow pop-ups for this site and try again.', 'auth/account-exists-with-different-credential': 'This email already has an account. Sign in with your password instead.', 'auth/unauthorized-domain': 'Google sign-in is not enabled for this address yet.', 'auth/network-request-failed': 'Network error. Check your connection.'})[e.code] || 'Could not sign in with Google. Try again.';
+       $('#ge').textContent = ({'auth/popup-blocked': 'The pop-up was blocked. Allow pop-ups for this site and try again.', 'auth/account-exists-with-different-credential': 'This email already has an account. Sign in with your password instead.', 'auth/unauthorized-domain': 'Google sign-in is not enabled for this address yet.', 'auth/network-request-failed': 'Network error. Check your connection.'})[e.code] || 'Could not sign in with Google. Try again.';
      }
    };
    $('#t1').onclick = () => { signup = true; draw(); }; $('#t2').onclick = () => { signup = false; draw(); }; $('#cx').onclick = closeSheet;
