@@ -142,7 +142,8 @@ h2,h3{margin:6px 0}h2{font-family:var(--px);font-weight:500;letter-spacing:1px;f
 #sheetBody button.b.gbtn:focus-visible{outline:2px dotted #05070a;outline-offset:-8px}
 #sheetBody button.b.gbtn:disabled{opacity:1;cursor:default;transform:none;color:#808080}
 #sheetBody button.b.gbtn:disabled .ptx{filter:drop-shadow(2px 2px 0 #fff)}
-.gg-mark{display:grid;place-items:center;width:34px;height:34px;flex:none;margin:0 2px;background:#84977a;color:#05070a;box-shadow:0 -2px 0 0 #05070a,0 2px 0 0 #05070a,-2px 0 0 0 #05070a,2px 0 0 0 #05070a,inset 2px 2px 0 0 #a8b99d,inset -2px -2px 0 0 #5c6c53}
+.gg-logo{display:block;flex:none;width:30px;height:30px;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
+#sheetBody button.b.gbtn:disabled .gg-logo{filter:grayscale(1);opacity:.55}
 .gg-text{display:flex;align-items:center;flex:none}.ptx{display:block;flex:none}
 .gnote2{font-size:12px;line-height:1.4;margin:10px 0 2px;color:var(--mut)}
 #ge:empty{display:none}
@@ -2656,7 +2657,7 @@ function authSheet(msg = '', signup0 = true) {
   let signup = signup0;
   const draw = () => { sheet(`<div class="tabs"><button class="b ${signup ? '' : 's'}" id="t1">Create account</button><button class="b ${signup ? 's' : ''}" id="t2">Sign in</button></div>
    ${msg ? `<p class="ok">${esc(msg)}</p>` : ''}
-   <button class="b gbtn" id="gg" type="button" aria-label="${signup ? 'Sign up with Google' : 'Sign in with Google'}"><span class="gg-mark">${pixelText('G', 3)}</span><span class="gg-text">${pixelText(signup ? 'Sign up with Google' : 'Sign in with Google')}</span></button>
+   <button class="b gbtn" id="gg" type="button" aria-label="${signup ? 'Sign up with Google' : 'Sign in with Google'}"><img class="gg-logo" src="google-g-pixel.png" width="30" height="30" alt="" decoding="async"><span class="gg-text">${pixelText(signup ? 'Sign up with Google' : 'Sign in with Google')}</span></button>
    <p class="err" id="ge" role="alert"></p>
    <p class="meta gnote2">By continuing with Google you confirm you are 13 or older and agree to the <a href="#" class="rlink" data-doc="rules">rules</a>, <a href="#" class="rlink" data-doc="terms">Terms of Use</a> and <a href="#" class="rlink" data-doc="privacy">Privacy Policy</a>.</p>
    <p class="gor"><span>or with email</span></p>
