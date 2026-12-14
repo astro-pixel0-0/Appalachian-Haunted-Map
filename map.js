@@ -1,6 +1,7 @@
 ﻿const project = point => ol.proj.fromLonLat(Array.isArray(point) ? [point[1],point[0]] : [point.lng,point.lat]);
 const geographic = xy => { const [lng,lat] = ol.proj.toLonLat(xy); return {lat,lng}; };
-const MAX_MAP_ZOOM = 10;
+// Keep view zoom independent of each XYZ source's native tile limit.
+const MAX_MAP_ZOOM = 22;
 export const atlas = {
   latLng: point => geographic(project(point)),
   latLngBounds(points) {
