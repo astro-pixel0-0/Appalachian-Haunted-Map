@@ -16,6 +16,6 @@ Limits: free Firestore ≈ 50k reads/day; OSM tiles are for light use only (the 
 
 ## Credits
 - Card game sounds: "Tabletop Games SFX Pack" by JDSherbert — https://jdsherbert.itch.io (used under the creator's license; the raw sound files are not distributed in this repository).
-- Interface sounds: an original retro click set synthesized for this project (no third-party samples). The typing sound is synthesized in code.
+- Interface sounds: original physical-button sounds (a retro mouse click, rotary-switch detent, tape-deck key, case latch, desk and typewriter bells) synthesized for this project (no third-party samples). The typing sound is synthesized in code.
 - Map data: OpenTopoMap (OSM and SRTM), Esri World Imagery, © OpenStreetMap contributors
 - Weather: Open-Meteo.com
